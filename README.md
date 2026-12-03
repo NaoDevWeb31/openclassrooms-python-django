@@ -19,7 +19,7 @@ suivi via la plateforme EdFlex.
 
 ## Progression du cours
 
-- [ ] Partie 1 — Plan de cours
+- [x] Partie 1 — Plan de cours
 - [ ] Partie 2 — Fondamentaux de Django et architecture MVT
 - [ ] Partie 3 — Administration et gestion des données
 - [ ] Partie 4 — Développement d'une interface CRUD
