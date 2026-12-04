@@ -42,6 +42,8 @@ Le projet sera développé au fil des chapitres du cours.
 | Python               | 3.12.7              |
 | Django               | 5.2.20 LTS          |
 | pip                  | 26.3                |
+| python-dotenv        | 1.2.4               |
+| SQLite               | Base de données     |
 | Git                  | Gestion de versions |
 | Visual Studio Code   | IDE                 |
 
@@ -88,19 +90,119 @@ python -m django --version
 python -m pip check
 ```
 
+### Configuration des variables d'environnement
+
+La clé secrète Django est externalisée dans un fichier `.env`
+afin de ne pas exposer sa valeur dans le code source.
+
+Depuis la racine du repository, créer le fichier `.env`
+à partir du modèle fourni :
+
+```bash
+cp .env.example .env
+```
+
+Générer une clé secrète personnelle :
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Reporter la clé générée dans le fichier `.env` :
+
+```dotenv
+DJANGO_SECRET_KEY="votre_cle_secrete_generee"
+```
+
+Le fichier `.env` est exclu du suivi Git.
+Le fichier `.env.example` est versionné et ne contient aucune
+valeur sensible.
+
+## Initialisation et démarrage du projet
+
+Depuis la racine du repository, se placer dans le répertoire
+contenant le projet Django, avec l'environnement virtuel activé :
+
+```bash
+cd merchex
+```
+
+Les commandes suivantes doivent être exécutées depuis ce répertoire,
+au même niveau que le fichier `manage.py`.
+
+### Initialisation de la base de données
+
+Appliquer les migrations Django :
+
+```bash
+python manage.py migrate
+```
+
+Cette commande initialise la base de données SQLite locale
+et applique les migrations disponibles.
+
+### Vérification de la configuration Django
+
+```bash
+python manage.py check
+```
+
+### Démarrage du serveur de développement
+
+```bash
+python manage.py runserver
+```
+
+Le projet est accessible localement à l'adresse :
+
+http://127.0.0.1:8000/
+
+Le serveur peut être arrêté avec `Ctrl+C`.
+
+La configuration actuelle est destinée à un environnement
+de développement local et non à un déploiement en production.
+
 ## Organisation du repository
 
 ```text
 openclassrooms-python-django/
+├── .env.example
 ├── .gitignore
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── merchex/
+    ├── manage.py
+    ├── merchex/
+    │   ├── __init__.py
+    │   ├── asgi.py
+    │   ├── settings.py
+    │   ├── urls.py
+    │   └── wsgi.py
+    └── listings/
+        ├── __init__.py
+        ├── admin.py
+        ├── apps.py
+        ├── migrations/
+        │   └── __init__.py
+        ├── models.py
+        ├── tests.py
+        └── views.py
 ```
+
+Le répertoire extérieur `merchex/` contient le projet Django,
+l'utilitaire de ligne de commande `manage.py` et ses applications.
+
+Le répertoire de projet `merchex/merchex/` centralise
+la configuration globale du projet.
+
+Le répertoire d'application `merchex/listings/` regroupe
+les composants propres à l'application `listings`.
 
 L'arborescence évoluera au fur et à mesure des exercices
 et des intégrations pédagogiques.
 
-L'environnement virtuel `.venv/` et les fichiers locaux générés
+L'environnement virtuel `.venv/`, le fichier `.env`,
+la base de données locale `db.sqlite3` et les fichiers locaux générés
 par Python ou Django sont exclus du suivi Git.
 
 ## Contexte de formation
