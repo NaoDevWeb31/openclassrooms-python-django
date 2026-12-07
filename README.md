@@ -141,6 +141,45 @@ python manage.py migrate
 Cette commande initialise la base de données SQLite locale
 et applique les migrations disponibles.
 
+### Création des données de démonstration
+
+La base de données SQLite locale n'est pas versionnée.
+Après une nouvelle installation, les tables sont créées par
+les migrations, mais les données de démonstration sont absentes.
+
+Les vues `/hello/` et `/listings/` nécessitent actuellement
+au moins trois enregistrements chacune.
+
+Ouvrir le shell Django :
+
+```bash
+python manage.py shell
+```
+
+Créer les groupes musicaux et les annonces :
+
+```python
+from listings.models import Band, Listing
+
+Band.objects.create(name='De La Soul')
+Band.objects.create(name='Cut Copy')
+Band.objects.create(name='Foo Fighters')
+
+Listing.objects.create(title='Affiche ORIGINALE de la tournée de De La Soul - Fillmore Auditorium San Francisco novembre 2001')
+Listing.objects.create(title='T-shirt du concert de Cut Copy, tournée Free Your Mind, 2013')
+Listing.objects.create(title='Foo Fighters - l’affiche promo du single Big Me, fin des années 90')
+```
+
+Quitter le shell Django :
+
+```python
+exit()
+```
+
+Cette opération est à effectuer uniquement sur une base
+ne contenant pas encore ces données de démonstration,
+afin d'éviter la création de doublons.
+
 ### Vérification de la configuration Django
 
 ```bash
@@ -176,12 +215,12 @@ Les fonctions de vue sont définies dans `listings/views.py`
 et associées aux URL dans le fichier de configuration
 `merchex/urls.py` du projet.
 
-| Route          | Vue            | Description          |
-| -------------- | -------------- | -------------------- |
-| `/hello/`      | `hello`        | Page de bienvenue    |
-| `/about-us/`   | `about`        | Page de présentation |
-| `/listings/`   | `listing_list` | Page des annonces    |
-| `/contact-us/` | `contact`      | Page de contact      |
+| Route          | Vue            | Description              | Type de contenu |
+| -------------- | -------------- | ------------------------ | --------------- |
+| `/hello/`      | `hello`        | Présentation des groupes | Dynamique       |
+| `/about-us/`   | `about`        | Page de présentation     | Statique        |
+| `/listings/`   | `listing_list` | Liste des annonces       | Dynamique       |
+| `/contact-us/` | `contact`      | Page de contact          | Statique        |
 
 Ces pages sont accessibles depuis le serveur de développement
 local à l'adresse `http://127.0.0.1:8000`, suivie de la route
@@ -190,9 +229,61 @@ correspondante.
 Les quatre vues ont été vérifiées manuellement dans le navigateur.
 Chaque requête a retourné un statut HTTP `200 OK`.
 
+### Modèles et migrations
+
+Les modèles métier de l'application `listings` sont définis
+dans le fichier `listings/models.py`.
+
+| Modèle    | Champ   | Type de champ    | Table SQLite       |
+| --------- | ------- | ---------------- | ------------------ |
+| `Band`    | `name`  | `CharField(100)` | `listings_band`    |
+| `Listing` | `title` | `CharField(100)` | `listings_listing` |
+
+Chaque modèle dispose également d'une clé primaire `id`
+générée automatiquement par Django.
+
+Les migrations permettent de gérer les évolutions du schéma
+de la base de données.
+
+| Migration         | Opération                  |
+| ----------------- | -------------------------- |
+| `0001_initial.py` | Création du modèle Band    |
+| `0002_listing.py` | Création du modèle Listing |
+
+Ces deux migrations ont été générées avec `makemigrations`
+et appliquées avec succès à la base de données locale
+à l'aide de la commande `migrate`.
+
+Les fichiers de migration sont versionnés afin de permettre
+la reproduction du schéma de la base de données.
+
+### Persistance et affichage dynamique
+
+L'ORM Django permet de manipuler les données de la base SQLite
+à partir des modèles Python.
+
+Les opérations suivantes ont été mises en pratique
+dans le shell Django :
+
+- Création d'instances de modèles.
+- Sauvegarde des objets avec `save()`.
+- Création et sauvegarde avec `objects.create()`.
+- Comptage des enregistrements avec `objects.count()`.
+- Récupération des objets avec `objects.all()`.
+
+La base de données locale contient actuellement trois groupes
+musicaux et trois annonces de démonstration.
+
+Les vues `hello()` et `listing_list()` récupèrent les objets
+depuis la base de données et génèrent dynamiquement
+leur contenu HTML à l'aide de f-strings Python.
+
+À ce stade du cours, les objets sont accessibles par leur indice
+dans les QuerySets, ce qui nécessite la présence d'au moins
+trois enregistrements pour chaque modèle.
+
 Le contenu HTML est actuellement généré directement dans les vues.
-Il évoluera progressivement avec l'introduction des modèles
-et des templates Django.
+Il évoluera progressivement avec l'introduction des templates Django.
 
 ## Organisation du repository
 
@@ -215,7 +306,9 @@ openclassrooms-python-django/
         ├── admin.py
         ├── apps.py
         ├── migrations/
-        │   └── __init__.py
+        │   ├── __init__.py
+        │   ├── 0001_initial.py
+        │   └── 0002_listing.py
         ├── models.py
         ├── tests.py
         └── views.py
