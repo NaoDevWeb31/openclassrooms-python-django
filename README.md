@@ -147,8 +147,11 @@ La base de données SQLite locale n'est pas versionnée.
 Après une nouvelle installation, les tables sont créées par
 les migrations, mais les données de démonstration sont absentes.
 
-Les vues `/hello/` et `/listings/` nécessitent actuellement
-au moins trois enregistrements chacune.
+Les données de démonstration permettent d'illustrer
+le fonctionnement des vues dynamiques `/hello/` et `/listings/`.
+
+Les templates Django permettent désormais d'afficher
+les collections d'objets indépendamment de leur taille.
 
 Ouvrir le shell Django :
 
@@ -208,19 +211,20 @@ de développement local et non à un déploiement en production.
 
 ### Vues et routage des URL
 
-L'application `listings` dispose de premières vues permettant
-de servir du contenu HTML à l'aide de `HttpResponse`.
+L'application `listings` dispose de vues permettant
+de servir du contenu HTML à l'aide de la fonction `render()`
+et des templates Django.
 
 Les fonctions de vue sont définies dans `listings/views.py`
 et associées aux URL dans le fichier de configuration
 `merchex/urls.py` du projet.
 
-| Route          | Vue            | Description              | Type de contenu |
-| -------------- | -------------- | ------------------------ | --------------- |
-| `/hello/`      | `hello`        | Présentation des groupes | Dynamique       |
-| `/about-us/`   | `about`        | Page de présentation     | Statique        |
-| `/listings/`   | `listing_list` | Liste des annonces       | Dynamique       |
-| `/contact-us/` | `contact`      | Page de contact          | Statique        |
+| Route          | Vue            | Template            | Description              | Type de contenu |
+| -------------- | -------------- | ------------------- | ------------------------ | --------------- |
+| `/hello/`      | `hello`        | `hello.html`        | Présentation des groupes | Dynamique       |
+| `/about-us/`   | `about`        | `about.html`        | Page de présentation     | Statique        |
+| `/listings/`   | `listing_list` | `listing_list.html` | Liste des annonces       | Dynamique       |
+| `/contact-us/` | `contact`      | `contact.html`      | Page de contact          | Statique        |
 
 Ces pages sont accessibles depuis le serveur de développement
 local à l'adresse `http://127.0.0.1:8000`, suivie de la route
@@ -275,15 +279,47 @@ La base de données locale contient actuellement trois groupes
 musicaux et trois annonces de démonstration.
 
 Les vues `hello()` et `listing_list()` récupèrent les objets
-depuis la base de données et génèrent dynamiquement
-leur contenu HTML à l'aide de f-strings Python.
+depuis la base de données et les transmettent aux templates
+à l'aide d'un dictionnaire de contexte.
 
-À ce stade du cours, les objets sont accessibles par leur indice
-dans les QuerySets, ce qui nécessite la présence d'au moins
-trois enregistrements pour chaque modèle.
+Les collections d'objets sont parcourues dynamiquement
+dans les templates, sans dépendre d'un nombre fixe
+d'enregistrements.
 
-Le contenu HTML est actuellement généré directement dans les vues.
-Il évoluera progressivement avec l'introduction des templates Django.
+### Templates Django et architecture MVT
+
+La présentation HTML est désormais séparée de la logique Python,
+conformément à l'architecture MVT de Django.
+
+Les templates de l'application sont regroupés dans le répertoire
+`listings/templates/listings/`.
+
+Les quatre vues utilisent la fonction `render()` pour générer
+une réponse HTTP à partir de leur template respectif.
+
+Les fonctionnalités suivantes du langage de templates Django
+ont été mises en pratique :
+
+- Interpolation des variables.
+- Transmission des données via un dictionnaire de contexte.
+- Parcours des collections avec les boucles `for`.
+- Transformation des valeurs affichées avec les filtres
+  `upper` et `length`.
+- Affichage conditionnel avec les instructions `if`,
+  `elif` et `else`.
+
+La page de présentation des groupes musicaux affiche
+dynamiquement les noms des groupes en majuscules,
+leur nombre et un message adapté à la taille de la collection.
+
+La page des annonces affiche dynamiquement les titres
+des objets enregistrés en base de données.
+
+Les pages À propos et Contact utilisent des templates
+dont le contenu est statique.
+
+Cette séparation des responsabilités améliore la lisibilité
+et la maintenabilité du code.
 
 ## Organisation du repository
 
@@ -310,6 +346,12 @@ openclassrooms-python-django/
         │   ├── 0001_initial.py
         │   └── 0002_listing.py
         ├── models.py
+        ├── templates/
+        │   └── listings/
+        │       ├── about.html
+        │       ├── contact.html
+        │       ├── hello.html
+        │       └── listing_list.html
         ├── tests.py
         └── views.py
 ```
