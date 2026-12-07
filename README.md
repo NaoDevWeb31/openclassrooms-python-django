@@ -153,14 +153,46 @@ python manage.py check
 python manage.py runserver
 ```
 
-Le projet est accessible localement à l'adresse :
+Le serveur de développement est accessible localement à l'adresse :
 
 http://127.0.0.1:8000/
+
+Les pages disponibles sont présentées dans la section
+[Fonctionnalités implémentées](#fonctionnalités-implémentées).
 
 Le serveur peut être arrêté avec `Ctrl+C`.
 
 La configuration actuelle est destinée à un environnement
 de développement local et non à un déploiement en production.
+
+## Fonctionnalités implémentées
+
+### Vues et routage des URL
+
+L'application `listings` dispose de premières vues permettant
+de servir du contenu HTML à l'aide de `HttpResponse`.
+
+Les fonctions de vue sont définies dans `listings/views.py`
+et associées aux URL dans le fichier de configuration
+`merchex/urls.py` du projet.
+
+| Route          | Vue            | Description          |
+| -------------- | -------------- | -------------------- |
+| `/hello/`      | `hello`        | Page de bienvenue    |
+| `/about-us/`   | `about`        | Page de présentation |
+| `/listings/`   | `listing_list` | Page des annonces    |
+| `/contact-us/` | `contact`      | Page de contact      |
+
+Ces pages sont accessibles depuis le serveur de développement
+local à l'adresse `http://127.0.0.1:8000`, suivie de la route
+correspondante.
+
+Les quatre vues ont été vérifiées manuellement dans le navigateur.
+Chaque requête a retourné un statut HTTP `200 OK`.
+
+Le contenu HTML est actuellement généré directement dans les vues.
+Il évoluera progressivement avec l'introduction des modèles
+et des templates Django.
 
 ## Organisation du repository
 
