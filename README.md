@@ -14,13 +14,17 @@ suivi via la plateforme EdFlex.
 - Définir des modèles et manipuler les données avec l'ORM Django.
 - Comprendre et gérer les migrations de base de données.
 - Utiliser les vues, les routes et les templates Django.
+- Mutualiser la structure HTML avec l'héritage des templates
+  et gérer les fichiers statiques.
+- Comprendre les différences entre le rendu côté serveur (SSR)
+  et le rendu côté client (CSR).
 - Exploiter l'interface d'administration de Django.
 - Créer des formulaires et implémenter des opérations CRUD.
 
 ## Progression du cours
 
 - [x] Partie 1 — Plan de cours
-- [ ] Partie 2 — Fondamentaux de Django et architecture MVT
+- [x] Partie 2 — Fondamentaux de Django et architecture MVT
 - [ ] Partie 3 — Administration et gestion des données
 - [ ] Partie 4 — Développement d'une interface CRUD
 
@@ -321,6 +325,101 @@ dont le contenu est statique.
 Cette séparation des responsabilités améliore la lisibilité
 et la maintenabilité du code.
 
+### Héritage des templates et mutualisation du HTML
+
+La structure HTML commune aux différentes pages est centralisée
+dans un gabarit de base `base.html`, conformément au principe
+DRY (Don't Repeat Yourself).
+
+Les quatre templates de page héritent de ce gabarit
+et définissent leur contenu spécifique.
+
+Les fonctionnalités suivantes du langage de templates Django
+ont été mises en pratique :
+
+- Héritage d'un gabarit avec la balise `extends`.
+- Définition des blocs personnalisables avec `block`
+  et `endblock`.
+- Mutualisation de la structure HTML commune.
+- Centralisation du titre de l'onglet du navigateur
+  et du chargement de la feuille de style.
+
+Cette organisation réduit la duplication du code HTML
+et facilite la maintenance des éléments communs aux pages.
+
+### Gestion des fichiers statiques
+
+Les fichiers statiques de l'application sont regroupés
+dans le répertoire `listings/static/listings/`.
+
+Le fichier `styles.css` est référencé dans le gabarit
+de base à l'aide des balises `load static` et `static`
+du langage de templates Django.
+
+```html
+{% load static %}
+<link rel="stylesheet" href="{% static 'listings/styles.css' %}" />
+```
+
+L'utilisation d'un sous-répertoire portant le nom
+de l'application permet d'éviter les conflits de noms
+entre les fichiers statiques de différentes applications.
+
+Le chargement de la feuille de style a été vérifié
+manuellement dans le navigateur à l'aide d'une règle CSS
+temporaire.
+
+Cette règle a ensuite été supprimée.
+Le fichier `styles.css` est actuellement vide et reste
+disponible pour les prochaines évolutions graphiques
+de l'application.
+
+### Rendu côté serveur et côté client
+
+L'application utilise actuellement le rendu côté serveur
+(SSR — Server-Side Rendering).
+
+Django récupère les données nécessaires, les transmet
+aux templates et génère le contenu HTML avant de l'envoyer
+au navigateur.
+
+Le rendu côté client (CSR — Client-Side Rendering)
+a également été abordé théoriquement, notamment dans
+le cadre d'une architecture séparant une API REST
+et une application frontend JavaScript.
+
+Cette seconde architecture n'est pas implémentée
+dans le projet actuel.
+
+### Vérifications fonctionnelles et non-régression
+
+Après la mise en place de l'héritage des templates
+et du chargement des fichiers statiques, les quatre pages
+de l'application ont été vérifiées manuellement.
+
+| Route          | Statut HTTP | Résultat |
+| -------------- | ----------- | -------- |
+| `/hello/`      | `200 OK`    | Conforme |
+| `/about-us/`   | `200 OK`    | Conforme |
+| `/listings/`   | `200 OK`    | Conforme |
+| `/contact-us/` | `200 OK`    | Conforme |
+
+Les vérifications ont notamment porté sur :
+
+- La conservation du contenu spécifique de chaque page.
+- L'affichage dynamique des groupes musicaux et des annonces.
+- Le fonctionnement des boucles, des filtres et de l'affichage
+  conditionnel pour les données de démonstration.
+- L'héritage du gabarit de base.
+- Le chargement de la feuille de style.
+- La suppression effective du style temporaire.
+
+Les réponses HTTP `200 OK` et `304 Not Modified`
+ont confirmé le chargement de la ressource statique
+et le fonctionnement du cache du navigateur.
+
+Aucune régression n'a été constatée sur le périmètre testé.
+
 ## Organisation du repository
 
 ```text
@@ -346,9 +445,13 @@ openclassrooms-python-django/
         │   ├── 0001_initial.py
         │   └── 0002_listing.py
         ├── models.py
+        ├── static/
+        │   └── listings/
+        │       └── styles.css
         ├── templates/
         │   └── listings/
         │       ├── about.html
+        │       ├── base.html
         │       ├── contact.html
         │       ├── hello.html
         │       └── listing_list.html
