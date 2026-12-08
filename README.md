@@ -12,6 +12,10 @@ suivi via la plateforme EdFlex.
   (Model – View – Template).
 - Configurer un projet et créer des applications Django.
 - Définir des modèles et manipuler les données avec l'ORM Django.
+- Enrichir les modèles avec des types de champs adaptés,
+  des énumérations, des valeurs par défaut et des validateurs.
+- Distinguer la validation des données des contraintes
+  d'intégrité de la base de données.
 - Comprendre et gérer les migrations de base de données.
 - Utiliser les vues, les routes et les templates Django.
 - Mutualiser la structure HTML avec l'héritage des templates
@@ -168,13 +172,43 @@ Créer les groupes musicaux et les annonces :
 ```python
 from listings.models import Band, Listing
 
-Band.objects.create(name='De La Soul')
-Band.objects.create(name='Cut Copy')
-Band.objects.create(name='Foo Fighters')
+Band.objects.create(
+    name='De La Soul',
+    genre=Band.Genre.HIP_HOP,
+    biography='',
+    year_formed=1987,
+)
 
-Listing.objects.create(title='Affiche ORIGINALE de la tournée de De La Soul - Fillmore Auditorium San Francisco novembre 2001')
-Listing.objects.create(title='T-shirt du concert de Cut Copy, tournée Free Your Mind, 2013')
-Listing.objects.create(title='Foo Fighters - l’affiche promo du single Big Me, fin des années 90')
+Band.objects.create(
+    name='Cut Copy',
+    genre=Band.Genre.SYNTH_POP,
+    biography='',
+    year_formed=2001,
+)
+
+Band.objects.create(
+    name='Foo Fighters',
+    genre=Band.Genre.ALTERNATIVE_ROCK,
+    biography='',
+    year_formed=1994,
+)
+
+Listing.objects.create(
+    title='Affiche ORIGINALE de la tournée de De La Soul - Fillmore Auditorium San Francisco novembre 2001',
+    type=Listing.Types.POSTERS,
+    year=2001,
+)
+
+Listing.objects.create(
+    title='T-shirt du concert de Cut Copy, tournée Free Your Mind, 2013',
+    type=Listing.Types.CLOTHING,
+    year=2013,
+)
+
+Listing.objects.create(
+    title='Foo Fighters - l’affiche promo du single Big Me, fin des années 90',
+    type=Listing.Types.POSTERS,
+)
 ```
 
 Quitter le shell Django :
@@ -242,28 +276,130 @@ Chaque requête a retourné un statut HTTP `200 OK`.
 Les modèles métier de l'application `listings` sont définis
 dans le fichier `listings/models.py`.
 
-| Modèle    | Champ   | Type de champ    | Table SQLite       |
-| --------- | ------- | ---------------- | ------------------ |
-| `Band`    | `name`  | `CharField(100)` | `listings_band`    |
-| `Listing` | `title` | `CharField(100)` | `listings_listing` |
+#### Modèle Band
+
+Le modèle `Band` représente un groupe musical.
+Il est associé à la table SQLite `listings_band`.
+
+| Champ               | Type de champ  | Configuration                 |
+| ------------------- | -------------- | ----------------------------- |
+| `name`              | `CharField`    | 100 caractères maximum        |
+| `genre`             | `CharField`    | 5 caractères, `Genre.choices` |
+| `biography`         | `CharField`    | 1000 caractères maximum       |
+| `year_formed`       | `IntegerField` | Validateurs de 1900 à 2021    |
+| `active`            | `BooleanField` | `default=True`                |
+| `official_homepage` | `URLField`     | `null=True`, `blank=True`     |
+
+Les genres musicaux sont définis à l'aide d'une énumération
+`models.TextChoices`.
+
+| Membre             | Valeur |
+| ------------------ | ------ |
+| `HIP_HOP`          | `HH`   |
+| `SYNTH_POP`        | `SP`   |
+| `ALTERNATIVE_ROCK` | `AR`   |
+
+#### Modèle Listing
+
+Le modèle `Listing` représente une annonce de vente
+d'un objet musical. Il est associé à la table SQLite
+`listings_listing`.
+
+| Champ         | Type de champ  | Configuration                          |
+| ------------- | -------------- | -------------------------------------- |
+| `title`       | `CharField`    | 100 caractères maximum                 |
+| `description` | `CharField`    | 1000 caractères, `default=''`          |
+| `sold`        | `BooleanField` | `default=False`                        |
+| `year`        | `IntegerField` | Validateurs de 1900 à 2021, facultatif |
+| `type`        | `CharField`    | 5 caractères, `Types.choices`          |
+
+Le champ `year` utilise les paramètres `null=True`
+et `blank=True` afin de permettre l'absence d'année
+lorsque celle-ci est inconnue.
+
+Les catégories d'annonces sont définies à l'aide
+d'une énumération `models.TextChoices`.
+
+| Membre          | Valeur |
+| --------------- | ------ |
+| `RECORDS`       | `REC`  |
+| `CLOTHING`      | `CLOT` |
+| `POSTERS`       | `POST` |
+| `MISCELLANEOUS` | `MISC` |
 
 Chaque modèle dispose également d'une clé primaire `id`
 générée automatiquement par Django.
 
+#### Configuration et validation des champs
+
+Les fonctionnalités suivantes ont été mises en pratique :
+
+- Sélection des types de champs selon les données métier.
+- Définition des longueurs maximales avec `max_length`.
+- Définition de choix prédéfinis avec `TextChoices` et `choices`.
+- Initialisation des champs avec des valeurs par défaut.
+- Configuration des champs facultatifs avec `null` et `blank`.
+- Validation des bornes numériques avec `MinValueValidator`
+  et `MaxValueValidator`.
+
+Le paramètre `null` concerne le stockage des valeurs NULL
+dans la base de données, tandis que `blank` concerne
+la validation des valeurs vides.
+
+Les validateurs et les choix prédéfinis relèvent de la validation
+Django et ne constituent pas automatiquement des contraintes SQL.
+
+La méthode `save()` ne déclenche pas automatiquement
+la validation complète du modèle avec `full_clean()`.
+
+#### Gestion des migrations
+
 Les migrations permettent de gérer les évolutions du schéma
 de la base de données.
 
-| Migration         | Opération                  |
-| ----------------- | -------------------------- |
-| `0001_initial.py` | Création du modèle Band    |
-| `0002_listing.py` | Création du modèle Listing |
+| Migration                                                        | Opération                        |
+| ---------------------------------------------------------------- | -------------------------------- |
+| `0001_initial.py`                                                | Création du modèle Band          |
+| `0002_listing.py`                                                | Création du modèle Listing       |
+| `0003_band_active_band_biography_band_genre_and_more.py`         | Ajout de cinq champs à Band      |
+| `0004_listing_description_listing_sold_listing_type_and_more.py` | Ajout de quatre champs à Listing |
 
-Ces deux migrations ont été générées avec `makemigrations`
+Ces quatre migrations ont été générées avec `makemigrations`
 et appliquées avec succès à la base de données locale
 à l'aide de la commande `migrate`.
 
+Les migrations `0003` et `0004` enrichissent les modèles
+existants tout en permettant la conservation des données.
+
+Les valeurs ponctuelles fournies lors de la génération
+des migrations permettent d'initialiser les nouveaux champs
+non nullables des enregistrements existants.
+
+Contrairement aux valeurs par défaut déclarées dans les modèles,
+elles ne sont pas automatiquement réutilisées lors de
+l'instanciation de nouveaux objets.
+
+Certaines données existantes ont reçu des valeurs provisoires
+lors des migrations. En particulier, le champ `type` des annonces
+existantes a été initialisé avec une chaîne vide, qui devra être
+remplacée par une catégorie valide dans la suite du cours.
+
 Les fichiers de migration sont versionnés afin de permettre
 la reproduction du schéma de la base de données.
+
+#### Erreurs de persistance étudiées
+
+Deux exceptions ont été volontairement provoquées dans
+le shell Django afin de comprendre le fonctionnement
+des migrations et des contraintes d'intégrité.
+
+| Exception          | Cause observée                      | Résolution                                |
+| ------------------ | ----------------------------------- | ----------------------------------------- |
+| `OperationalError` | Colonne inexistante dans SQLite     | Génération et application de la migration |
+| `IntegrityError`   | Contrainte `NOT NULL` non respectée | Renseignement du champ obligatoire        |
+
+Une instance temporaire du modèle `Band` a ensuite été
+enregistrée avec succès, puis supprimée avec `delete()`.
 
 ### Persistance et affichage dynamique
 
@@ -420,6 +556,28 @@ et le fonctionnement du cache du navigateur.
 
 Aucune régression n'a été constatée sur le périmètre testé.
 
+Une nouvelle campagne de tests de non-régression a été
+réalisée après l'enrichissement des modèles
+et l'application des migrations `0003` et `0004`.
+
+| Route          | Statut HTTP | Taille de la réponse | Résultat |
+| -------------- | ----------- | -------------------- | -------- |
+| `/hello/`      | `200 OK`    | 537 octets           | Conforme |
+| `/about-us/`   | `200 OK`    | 230 octets           | Conforme |
+| `/listings/`   | `200 OK`    | 579 octets           | Conforme |
+| `/contact-us/` | `200 OK`    | 252 octets           | Conforme |
+
+Les quatre pages ont été vérifiées manuellement dans
+le navigateur et leurs tailles de réponse HTTP sont
+restées identiques à celles de la campagne précédente.
+
+Le chargement de la feuille de style a également été
+confirmé par une réponse HTTP `200 OK`.
+
+Les quatre tests de non-régression ont été validés.
+Aucune régression visuelle ou fonctionnelle n'a été
+constatée sur les pages testées.
+
 ## Organisation du repository
 
 ```text
@@ -443,7 +601,9 @@ openclassrooms-python-django/
         ├── migrations/
         │   ├── __init__.py
         │   ├── 0001_initial.py
-        │   └── 0002_listing.py
+        │   ├── 0002_listing.py
+        │   ├── 0003_band_active_band_biography_band_genre_and_more.py
+        │   └── 0004_listing_description_listing_sold_listing_type_and_more.py
         ├── models.py
         ├── static/
         │   └── listings/
