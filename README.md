@@ -149,6 +149,26 @@ python manage.py migrate
 Cette commande initialise la base de données SQLite locale
 et applique les migrations disponibles.
 
+### Création d'un superutilisateur
+
+Créer un compte administrateur Django :
+
+```bash
+python manage.py createsuperuser
+```
+
+Cette commande permet de définir un identifiant,
+une adresse électronique facultative et un mot de passe.
+
+Le compte créé dispose des permissions nécessaires
+pour accéder au site d'administration de Django.
+
+Les comptes utilisateurs sont enregistrés dans
+la base de données SQLite locale, qui n'est pas versionnée.
+
+Cette étape est donc à effectuer lors d'une nouvelle
+installation si aucun compte administrateur n'existe.
+
 ### Création des données de démonstration
 
 La base de données SQLite locale n'est pas versionnée.
@@ -426,6 +446,100 @@ Les collections d'objets sont parcourues dynamiquement
 dans les templates, sans dépendre d'un nombre fixe
 d'enregistrements.
 
+### Administration Django et opérations CRUD
+
+Le site d'administration intégré à Django permet
+de gérer les données de l'application depuis
+une interface web.
+
+Il est accessible localement à l'adresse :
+
+http://127.0.0.1:8000/admin/
+
+L'accès nécessite une authentification avec un compte
+disposant des permissions appropriées.
+
+#### Enregistrement des modèles
+
+Les modèles `Band` et `Listing` sont enregistrés
+dans le site d'administration à partir du fichier
+`listings/admin.py`.
+
+Les quatre opérations CRUD ont été mises en pratique
+sur chacun des deux modèles.
+
+| Opération | Signification | Action dans l'administration  |
+| --------- | ------------- | ----------------------------- |
+| Create    | Création      | Ajouter un enregistrement     |
+| Read      | Lecture       | Consulter les enregistrements |
+| Update    | Modification  | Modifier un enregistrement    |
+| Delete    | Suppression   | Supprimer un enregistrement   |
+
+Les formulaires générés par Django permettent
+de saisir et de valider les données avant
+leur enregistrement dans la base de données.
+
+#### Personnalisation de la représentation des objets
+
+La méthode spéciale `__str__` est définie dans chacun
+des modèles afin de fournir une représentation
+textuelle explicite des instances.
+
+| Modèle    | Valeur retournée |
+| --------- | ---------------- |
+| `Band`    | `self.name`      |
+| `Listing` | `self.title`     |
+
+Cette personnalisation améliore la lisibilité
+des objets dans l'interface d'administration.
+
+#### Personnalisation de l'interface d'administration
+
+Les classes `BandAdmin` et `ListingAdmin` héritent
+de `admin.ModelAdmin`.
+
+L'attribut `list_display` permet de définir les champs
+affichés dans les listes d'enregistrements.
+
+| Classe         | Colonnes affichées              |
+| -------------- | ------------------------------- |
+| `BandAdmin`    | `name`, `year_formed`, `genre`  |
+| `ListingAdmin` | `title`, `sold`, `year`, `type` |
+
+Chaque modèle est associé à sa classe d'administration :
+
+```python
+admin.site.register(Band, BandAdmin)
+admin.site.register(Listing, ListingAdmin)
+```
+
+Ces personnalisations ne modifient pas le schéma
+de la base de données et ne nécessitent donc
+aucune migration supplémentaire.
+
+#### Validation des formulaires et cycle HTTP
+
+Les formulaires d'administration prennent en compte
+les règles de validation définies dans les modèles,
+notamment les champs obligatoires, les choix prédéfinis
+et les validateurs.
+
+Lorsqu'un formulaire valide est enregistré,
+Django applique le cycle Post/Redirect/Get (PRG) :
+
+- Transmission des données avec une requête POST.
+- Validation et enregistrement des données.
+- Redirection avec une réponse HTTP `302`.
+- Affichage de la page cible avec une requête GET
+  retournant un statut HTTP `200 OK`.
+
+Lorsqu'un formulaire contient des données invalides,
+il est réaffiché avec les erreurs de validation,
+sans enregistrement de l'objet.
+
+La suppression des enregistrements nécessite
+une confirmation avant son exécution.
+
 ### Templates Django et architecture MVT
 
 La présentation HTML est désormais séparée de la logique Python,
@@ -573,6 +687,48 @@ restées identiques à celles de la campagne précédente.
 
 Le chargement de la feuille de style a également été
 confirmé par une réponse HTTP `200 OK`.
+
+Les quatre tests de non-régression ont été validés.
+Aucune régression visuelle ou fonctionnelle n'a été
+constatée sur les pages testées.
+
+Les opérations CRUD ont également été vérifiées
+manuellement depuis le site d'administration de Django.
+
+| Modèle    | Create | Read   | Update | Delete |
+| --------- | ------ | ------ | ------ | ------ |
+| `Band`    | Validé | Validé | Validé | Validé |
+| `Listing` | Validé | Validé | Validé | Validé |
+
+Les vérifications ont notamment porté sur :
+
+- L'authentification avec un superutilisateur.
+- La validation des champs obligatoires.
+- La personnalisation de la représentation des objets.
+- L'affichage des colonnes configurées avec `list_display`.
+- La modification des enregistrements.
+- La confirmation de suppression individuelle et groupée.
+
+Les enregistrements temporaires créés durant ces tests
+ont été supprimés afin de conserver les trois groupes
+musicaux et les trois annonces de démonstration.
+
+Une nouvelle campagne de tests de non-régression
+a été réalisée après la personnalisation des modèles
+et du site d'administration de Django.
+
+| Route          | Statut HTTP | Taille de la réponse | Résultat |
+| -------------- | ----------- | -------------------- | -------- |
+| `/hello/`      | `200 OK`    | 537 octets           | Conforme |
+| `/about-us/`   | `200 OK`    | 230 octets           | Conforme |
+| `/listings/`   | `200 OK`    | 579 octets           | Conforme |
+| `/contact-us/` | `200 OK`    | 252 octets           | Conforme |
+
+Les tailles des réponses HTTP sont restées identiques
+à celles de la campagne précédente.
+
+Le chargement de la feuille de style a également été
+confirmé par une réponse HTTP `304 Not Modified`.
 
 Les quatre tests de non-régression ont été validés.
 Aucune régression visuelle ou fonctionnelle n'a été

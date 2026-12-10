@@ -20,6 +20,9 @@ class Band(models.Model):
     active = models.fields.BooleanField(default=True)
     official_homepage = models.fields.URLField(null=True, blank=True)
 
+    def __str__(self):
+        return f'{self.name}'
+
 
 class Listing(models.Model):
 
@@ -38,3 +41,6 @@ class Listing(models.Model):
         blank=True,
     )
     type = models.fields.CharField(choices=Types.choices, max_length=5)
+
+    def __str__(self):
+        return f'{self.title}'
