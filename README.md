@@ -14,6 +14,8 @@ suivi via la plateforme EdFlex.
 - Définir des modèles et manipuler les données avec l'ORM Django.
 - Enrichir les modèles avec des types de champs adaptés,
   des énumérations, des valeurs par défaut et des validateurs.
+- Définir et manipuler des relations entre les modèles
+  à l'aide de clés étrangères.
 - Distinguer la validation des données des contraintes
   d'intégrité de la base de données.
 - Comprendre et gérer les migrations de base de données.
@@ -325,13 +327,14 @@ Le modèle `Listing` représente une annonce de vente
 d'un objet musical. Il est associé à la table SQLite
 `listings_listing`.
 
-| Champ         | Type de champ  | Configuration                          |
-| ------------- | -------------- | -------------------------------------- |
-| `title`       | `CharField`    | 100 caractères maximum                 |
-| `description` | `CharField`    | 1000 caractères, `default=''`          |
-| `sold`        | `BooleanField` | `default=False`                        |
-| `year`        | `IntegerField` | Validateurs de 1900 à 2021, facultatif |
-| `type`        | `CharField`    | 5 caractères, `Types.choices`          |
+| Champ         | Type de champ  | Configuration                                         |
+| ------------- | -------------- | ----------------------------------------------------- |
+| `title`       | `CharField`    | 100 caractères maximum                                |
+| `description` | `CharField`    | 1000 caractères, `default=''`                         |
+| `sold`        | `BooleanField` | `default=False`                                       |
+| `year`        | `IntegerField` | Validateurs de 1900 à 2021, facultatif                |
+| `type`        | `CharField`    | 5 caractères, `Types.choices`                         |
+| `band`        | `ForeignKey`   | Relation vers Band, `null=True`, `on_delete=SET_NULL` |
 
 Le champ `year` utilise les paramètres `null=True`
 et `blank=True` afin de permettre l'absence d'année
@@ -349,6 +352,62 @@ d'une énumération `models.TextChoices`.
 
 Chaque modèle dispose également d'une clé primaire `id`
 générée automatiquement par Django.
+
+#### Relations entre les modèles
+
+Une relation un-à-plusieurs (One-to-Many) est définie
+entre les modèles `Band` et `Listing`.
+
+Un groupe musical peut être associé à zéro, une ou plusieurs
+annonces. Une annonce peut être associée à un seul groupe
+musical ou ne posséder aucune association.
+
+La clé étrangère est déclarée dans le modèle `Listing` :
+
+```python
+band = models.ForeignKey(
+    Band,
+    null=True,
+    on_delete=models.SET_NULL
+)
+```
+
+L'ORM Django permet d'accéder au groupe associé à une annonce
+à l'aide de deux attributs distincts :
+
+| Attribut          | Valeur retournée                |
+| ----------------- | ------------------------------- |
+| `listing.band`    | Instance de `Band` ou `None`    |
+| `listing.band_id` | Identifiant du groupe ou `None` |
+
+Dans la base de données, la colonne `band_id` de la table
+`listings_listing` référence la clé primaire `id` de la table
+`listings_band` lorsqu'elle n'est pas nulle.
+
+Le paramètre `on_delete` définit le comportement de Django
+lors de la suppression d'un objet référencé.
+
+| Stratégie  | Comportement                                                                 |
+| ---------- | ---------------------------------------------------------------------------- |
+| `CASCADE`  | Supprime le groupe et les annonces qui lui sont associées                    |
+| `PROTECT`  | Empêche la suppression du groupe tant que des annonces le référencent        |
+| `SET_NULL` | Supprime le groupe et conserve les annonces en mettant leur référence à NULL |
+
+La stratégie `SET_NULL` est utilisée dans le projet afin de
+préserver les annonces lors de la suppression d'un groupe.
+Elle nécessite que la clé étrangère autorise les valeurs NULL.
+
+Les stratégies `CASCADE` et `PROTECT` ont été étudiées
+théoriquement. Le comportement de `SET_NULL` a été vérifié
+expérimentalement dans l'application.
+
+Le comportement de `on_delete` est implémenté par Django
+et ne correspond pas directement à une clause SQL `ON DELETE`.
+
+Le champ `band` utilise `null=True`, ce qui autorise l'absence
+de référence en base de données. Le paramètre `blank` conserve
+sa valeur par défaut `False` : la sélection d'un groupe reste
+obligatoire dans le formulaire d'administration.
 
 #### Configuration et validation des champs
 
@@ -377,14 +436,15 @@ la validation complète du modèle avec `full_clean()`.
 Les migrations permettent de gérer les évolutions du schéma
 de la base de données.
 
-| Migration                                                        | Opération                        |
-| ---------------------------------------------------------------- | -------------------------------- |
-| `0001_initial.py`                                                | Création du modèle Band          |
-| `0002_listing.py`                                                | Création du modèle Listing       |
-| `0003_band_active_band_biography_band_genre_and_more.py`         | Ajout de cinq champs à Band      |
-| `0004_listing_description_listing_sold_listing_type_and_more.py` | Ajout de quatre champs à Listing |
+| Migration                                                        | Opération                           |
+| ---------------------------------------------------------------- | ----------------------------------- |
+| `0001_initial.py`                                                | Création du modèle Band             |
+| `0002_listing.py`                                                | Création du modèle Listing          |
+| `0003_band_active_band_biography_band_genre_and_more.py`         | Ajout de cinq champs à Band         |
+| `0004_listing_description_listing_sold_listing_type_and_more.py` | Ajout de quatre champs à Listing    |
+| `0005_listing_band.py`                                           | Ajout d'une clé étrangère vers Band |
 
-Ces quatre migrations ont été générées avec `makemigrations`
+Ces cinq migrations ont été générées avec `makemigrations`
 et appliquées avec succès à la base de données locale
 à l'aide de la commande `migrate`.
 
@@ -404,22 +464,55 @@ lors des migrations. En particulier, le champ `type` des annonces
 existantes a été initialisé avec une chaîne vide, qui devra être
 remplacée par une catégorie valide dans la suite du cours.
 
+La migration `0005` ajoute le champ `band` au modèle `Listing`.
+Le paramètre `null=True` permet de conserver les annonces
+existantes sans leur attribuer de groupe lors de la migration.
+Les trois annonces historiques possèdent actuellement
+une référence `band_id` nulle. Leur association aux groupes
+sera réalisée lors d'un enrichissement ultérieur des données.
+
 Les fichiers de migration sont versionnés afin de permettre
 la reproduction du schéma de la base de données.
 
-#### Erreurs de persistance étudiées
+#### Erreurs de validation et de persistance étudiées
 
-Deux exceptions ont été volontairement provoquées dans
+Plusieurs exceptions ont été volontairement provoquées dans
 le shell Django afin de comprendre le fonctionnement
-des migrations et des contraintes d'intégrité.
+des migrations, de la validation des modèles et des contraintes
+d'intégrité.
 
-| Exception          | Cause observée                      | Résolution                                |
-| ------------------ | ----------------------------------- | ----------------------------------------- |
-| `OperationalError` | Colonne inexistante dans SQLite     | Génération et application de la migration |
-| `IntegrityError`   | Contrainte `NOT NULL` non respectée | Renseignement du champ obligatoire        |
+| Exception          | Cause observée                                             | Résolution                                                           |
+| ------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------- |
+| `OperationalError` | Colonne inexistante dans SQLite                            | Génération et application de la migration                            |
+| `IntegrityError`   | Contrainte `NOT NULL` non respectée                        | Renseignement du champ obligatoire                                   |
+| `ValidationError`  | Référence vers un groupe inexistant lors de `full_clean()` | Détection de la référence invalide avant toute écriture              |
+| `IntegrityError`   | Contrainte de clé étrangère non respectée                  | Annulation de la transaction et contrôle de l'absence de persistance |
 
 Une instance temporaire du modèle `Band` a ensuite été
 enregistrée avec succès, puis supprimée avec `delete()`.
+
+Une instance temporaire du modèle `Listing` a également été
+créée en mémoire avec l'identifiant d'un groupe inexistant.
+La méthode `full_clean()` a déclenché une `ValidationError`
+sans écriture en base de données.
+
+Une tentative de sauvegarde avec `save()` dans un bloc
+`transaction.atomic()` a ensuite déclenché une `IntegrityError`
+associée à la contrainte de clé étrangère SQLite :
+
+```text
+FOREIGN KEY constraint failed
+```
+
+La méthode `save()` n'appelle pas automatiquement `full_clean()`,
+mais les contraintes d'intégrité actives de la base de données
+restent applicables. Avec SQLite, leur vérification peut être
+différée jusqu'à la validation de la transaction.
+
+L'exception a été interceptée à l'extérieur du bloc atomique.
+L'annulation de la transaction (rollback) a été confirmée
+par une requête `exists()` retournant `False` pour l'annonce
+invalide.
 
 ### Persistance et affichage dynamique
 
@@ -501,10 +594,10 @@ de `admin.ModelAdmin`.
 L'attribut `list_display` permet de définir les champs
 affichés dans les listes d'enregistrements.
 
-| Classe         | Colonnes affichées              |
-| -------------- | ------------------------------- |
-| `BandAdmin`    | `name`, `year_formed`, `genre`  |
-| `ListingAdmin` | `title`, `sold`, `year`, `type` |
+| Classe         | Colonnes affichées                      |
+| -------------- | --------------------------------------- |
+| `BandAdmin`    | `name`, `year_formed`, `genre`          |
+| `ListingAdmin` | `title`, `sold`, `year`, `type`, `band` |
 
 Chaque modèle est associé à sa classe d'administration :
 
@@ -516,6 +609,29 @@ admin.site.register(Listing, ListingAdmin)
 Ces personnalisations ne modifient pas le schéma
 de la base de données et ne nécessitent donc
 aucune migration supplémentaire.
+
+#### Gestion des relations dans l'administration
+
+La clé étrangère `band` permet à Django de générer
+un champ de sélection des groupes musicaux existants
+lors de la création ou de la modification d'une annonce.
+
+La représentation textuelle des instances de `Band`,
+définie avec `__str__()`, permet d'afficher le nom des groupes
+dans le formulaire plutôt que leur seul identifiant.
+
+Le champ `band` a été ajouté à l'attribut `list_display`
+de la classe `ListingAdmin` afin d'afficher le groupe associé
+dans la colonne BAND de la liste des annonces.
+
+Les annonces historiques sans groupe associé sont conservées.
+Bien que leur référence soit nulle en base de données,
+le formulaire d'administration exige la sélection d'un groupe.
+
+Lors de la suppression d'un groupe, la stratégie `SET_NULL`
+permet de conserver les annonces associées et de mettre
+leur clé étrangère à NULL. Ce comportement a été vérifié
+depuis l'administration et confirmé à l'aide de l'ORM Django.
 
 #### Validation des formulaires et cycle HTTP
 
@@ -734,6 +850,51 @@ Les quatre tests de non-régression ont été validés.
 Aucune régression visuelle ou fonctionnelle n'a été
 constatée sur les pages testées.
 
+#### Vérification des relations entre les modèles
+
+Après l'ajout de la clé étrangère `band` et l'application
+de la migration `0005`, des vérifications fonctionnelles
+ont été réalisées depuis le site d'administration
+et le shell Django.
+
+| Vérification                    | Résultat observé                                               |
+| ------------------------------- | -------------------------------------------------------------- |
+| Création d'un groupe temporaire | Conforme — Groupe enregistré                                   |
+| Création d'une annonce associée | Conforme — Relation enregistrée                                |
+| Suppression avec `SET_NULL`     | Conforme — Annonce conservée, référence mise à NULL            |
+| Validation avec `full_clean()`  | Conforme — `ValidationError` pour une référence inexistante    |
+| Contrainte SQL et rollback      | Conforme — `IntegrityError`, aucune annonce invalide persistée |
+
+La sélection d'un groupe dans le formulaire d'administration
+et son affichage dans la colonne BAND ont également été vérifiés.
+
+Les données temporaires ont été supprimées de manière ciblée.
+Les trois groupes musicaux et les trois annonces historiques
+ont été conservés. Une vérification avec l'ORM Django a confirmé
+l'absence de données temporaires restantes et de références
+orphelines sur le périmètre contrôlé.
+
+Une nouvelle campagne de tests de non-régression a été
+réalisée après ces opérations.
+
+| Route          | Statut HTTP | Taille de la réponse | Résultat |
+| -------------- | ----------- | -------------------- | -------- |
+| `/hello/`      | `200 OK`    | 537 octets           | Conforme |
+| `/about-us/`   | `200 OK`    | 230 octets           | Conforme |
+| `/listings/`   | `200 OK`    | 579 octets           | Conforme |
+| `/contact-us/` | `200 OK`    | 252 octets           | Conforme |
+
+Les quatre pages ont été vérifiées manuellement dans
+le navigateur. Leurs tailles de réponse HTTP sont restées
+identiques à celles de la campagne précédente.
+
+Le chargement de la feuille de style a également été
+confirmé par une réponse HTTP `304 Not Modified`.
+
+Les cinq scénarios pratiques et les quatre tests de
+non-régression ont été validés. Aucune régression visuelle
+ou fonctionnelle n'a été constatée sur le périmètre testé.
+
 ## Organisation du repository
 
 ```text
@@ -759,7 +920,8 @@ openclassrooms-python-django/
         │   ├── 0001_initial.py
         │   ├── 0002_listing.py
         │   ├── 0003_band_active_band_biography_band_genre_and_more.py
-        │   └── 0004_listing_description_listing_sold_listing_type_and_more.py
+        │   ├── 0004_listing_description_listing_sold_listing_type_and_more.py
+        │   └── 0005_listing_band.py
         ├── models.py
         ├── static/
         │   └── listings/
