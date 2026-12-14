@@ -19,6 +19,10 @@ suivi via la plateforme EdFlex.
 - Distinguer la validation des données des contraintes
   d'intégrité de la base de données.
 - Comprendre et gérer les migrations de base de données.
+- Annuler des migrations et générer des migrations correctives
+  tout en préservant la cohérence de l'historique.
+- Identifier, analyser et résoudre des conflits de migrations
+  dans un contexte de développement collaboratif.
 - Utiliser les vues, les routes et les templates Django.
 - Mutualiser la structure HTML avec l'héritage des templates
   et gérer les fichiers statiques.
@@ -31,7 +35,7 @@ suivi via la plateforme EdFlex.
 
 - [x] Partie 1 — Plan de cours
 - [x] Partie 2 — Fondamentaux de Django et architecture MVT
-- [ ] Partie 3 — Administration et gestion des données
+- [x] Partie 3 — Administration et gestion des données
 - [ ] Partie 4 — Développement d'une interface CRUD
 
 ## Projet pratique — Merch Exchange
@@ -436,15 +440,19 @@ la validation complète du modèle avec `full_clean()`.
 Les migrations permettent de gérer les évolutions du schéma
 de la base de données.
 
-| Migration                                                        | Opération                           |
-| ---------------------------------------------------------------- | ----------------------------------- |
-| `0001_initial.py`                                                | Création du modèle Band             |
-| `0002_listing.py`                                                | Création du modèle Listing          |
-| `0003_band_active_band_biography_band_genre_and_more.py`         | Ajout de cinq champs à Band         |
-| `0004_listing_description_listing_sold_listing_type_and_more.py` | Ajout de quatre champs à Listing    |
-| `0005_listing_band.py`                                           | Ajout d'une clé étrangère vers Band |
+| Migration                                                        | Opération                                      |
+| ---------------------------------------------------------------- | ---------------------------------------------- |
+| `0001_initial.py`                                                | Création du modèle Band                        |
+| `0002_listing.py`                                                | Création du modèle Listing                     |
+| `0003_band_active_band_biography_band_genre_and_more.py`         | Ajout de cinq champs à Band                    |
+| `0004_listing_description_listing_sold_listing_type_and_more.py` | Ajout de quatre champs à Listing               |
+| `0005_listing_band.py`                                           | Ajout d'une clé étrangère vers Band            |
+| `0006_band_like_new.py`                                          | Ajout temporaire du champ like_new à Band      |
+| `0007_remove_band_like_new.py`                                   | Suppression du champ like_new de Band          |
+| `0008_listing_good_state.py`                                     | Ajout temporaire du champ good_state à Listing |
+| `0009_remove_listing_good_state.py`                              | Suppression du champ good_state de Listing     |
 
-Ces cinq migrations ont été générées avec `makemigrations`
+Ces neuf migrations ont été générées avec `makemigrations`
 et appliquées avec succès à la base de données locale
 à l'aide de la commande `migrate`.
 
@@ -471,8 +479,254 @@ Les trois annonces historiques possèdent actuellement
 une référence `band_id` nulle. Leur association aux groupes
 sera réalisée lors d'un enrichissement ultérieur des données.
 
-Les fichiers de migration sont versionnés afin de permettre
+Les migrations `0006` à `0009` ont été réalisées dans le cadre
+de l'apprentissage des stratégies d'annulation et de correction
+des migrations.
+
+Le champ `like_new`, de type `BooleanField` avec `default=False`,
+a été ajouté au modèle `Band` par la migration `0006`.
+
+Cette migration a été appliquée, puis désappliquée
+en ciblant la migration `0005`.
+
+Le champ a ensuite été retiré du modèle et une migration
+corrective `0007` a été générée. Les migrations `0006`
+et `0007` ont été successivement appliquées.
+
+Un exercice similaire a été réalisé sur le modèle `Listing`,
+avec des contrôles finaux accompagnés.
+
+Le champ `good_state`, de type `BooleanField` avec `default=True`,
+a été ajouté par la migration `0008`, puis supprimé
+par la migration corrective `0009`.
+
+Les définitions finales des modèles `Band` et `Listing`
+restent identiques à celles obtenues après la migration `0005`.
+
+Les neuf migrations de l'application `listings` sont appliquées.
+Les champs expérimentaux `like_new` et `good_state`
+ne sont plus présents dans les modèles.
+
+Les fichiers de migration sont destinés à être versionnés afin de permettre
 la reproduction du schéma de la base de données.
+
+#### Stratégies de gestion des migrations
+
+Plusieurs stratégies permettent de gérer les modifications
+non désirées et les divergences de migrations.
+
+| Situation                            | Stratégie                           |
+| ------------------------------------ | ----------------------------------- |
+| Modification locale non désirée      | Annulation ciblée                   |
+| Modification déjà partagée           | Création d'une migration corrective |
+| Migrations divergentes compatibles   | Création d'une migration de fusion  |
+| Migrations divergentes incompatibles | Résolution concertée et adaptée     |
+
+##### Annulation ciblée d'une migration
+
+La commande `migrate` permet de revenir à un état antérieur
+du graphe des migrations.
+
+Par exemple, dans l'état expérimental où `0006` est la dernière
+migration appliquée, pour revenir à la migration `0005` :
+
+```bash
+python manage.py migrate listings 0005
+```
+
+La migration `0006` est désappliquée, mais son fichier
+reste présent dans le repository.
+
+La commande suivante permet de consulter l'état
+d'application des migrations :
+
+```bash
+python manage.py showmigrations listings
+```
+
+Les migrations appliquées sont identifiées par `[X]`.
+Les migrations non appliquées sont identifiées par `[ ]`.
+
+L'annulation d'une migration ne modifie pas automatiquement
+les définitions des modèles Python.
+
+Il est donc nécessaire de distinguer :
+
+- Les définitions des modèles dans `models.py`.
+- Les fichiers et le graphe des migrations.
+- L'historique des migrations appliquées.
+- Le schéma physique de la base de données.
+
+##### Correction d'une migration
+
+Lorsqu'une migration a déjà été partagée, la création
+d'une nouvelle migration corrective permet généralement
+de préserver la cohérence de l'historique commun.
+
+La démarche consiste à modifier le modèle,
+générer une nouvelle migration puis l'appliquer :
+
+```bash
+python manage.py makemigrations
+python manage.py migrate
+```
+
+La commande `makemigrations` compare les définitions
+actuelles des modèles avec l'état décrit par les migrations
+existantes, et non directement avec le schéma SQL.
+
+Les migrations `0007` et `0009` illustrent cette stratégie
+de correction par ajout d'une nouvelle migration.
+
+##### Réversibilité structurelle et perte de données
+
+Une migration réversible permet de revenir à un état
+antérieur du schéma de la base de données.
+
+Cette réversibilité ne garantit cependant pas
+la récupération des données supprimées.
+
+Par exemple, l'annulation d'une opération `AddField`
+supprime la colonne correspondante et les valeurs
+qu'elle contient.
+
+La réapplication de cette migration recrée la colonne,
+mais ne restaure pas automatiquement ses anciennes valeurs.
+
+Une sauvegarde ou une stratégie de conservation des données
+doit être envisagée avant toute opération potentiellement
+destructive.
+
+Ce comportement a été vérifié expérimentalement
+dans un laboratoire indépendant du projet principal.
+
+##### Conflits de migrations
+
+Dans un contexte de développement collaboratif,
+plusieurs développeurs peuvent générer indépendamment
+des migrations à partir d'un même ancêtre.
+
+Après la fusion de leurs contributions avec Git,
+le graphe des migrations Django peut présenter
+plusieurs nœuds terminaux.
+
+Django détecte alors un conflit de migrations :
+
+```text
+CommandError: Conflicting migrations detected;
+multiple leaf nodes in the migration graph
+```
+
+Le conflit résulte de la divergence du graphe
+des dépendances et non de la seule numérotation
+identique des fichiers de migration.
+
+Une fusion Git réussie ne garantit donc pas
+la cohérence du graphe des migrations Django.
+
+##### Fusion de migrations compatibles
+
+Lorsque les opérations sont compatibles, une migration
+de fusion peut être générée avec la commande suivante :
+
+```bash
+python manage.py makemigrations --merge
+```
+
+Dans le scénario expérimenté, cette migration possède
+deux dépendances et une liste `operations` vide.
+
+Elle réunit les deux branches du graphe sans recréer
+elle-même les champs concernés.
+
+Les migrations dont elle dépend portent les opérations
+de modification du schéma.
+
+Les migrations peuvent ensuite être appliquées :
+
+```bash
+python manage.py migrate
+```
+
+L'option `--merge` ne garantit pas automatiquement
+la compatibilité des opérations.
+
+Il est nécessaire d'examiner les migrations concernées
+avant de confirmer leur fusion et leur application.
+
+##### Résolution de migrations incompatibles
+
+Lorsque plusieurs migrations modifient un même champ
+de manière incompatible, une simple migration de fusion
+peut être insuffisante.
+
+Les développeurs doivent déterminer ensemble
+l'évolution souhaitée du modèle et adapter les migrations
+en fonction de leur état de publication et d'application.
+
+Lorsque les migrations sont exclusivement locales,
+non publiées et non appliquées, une solution peut consister
+à les remplacer par une migration cohérente.
+
+Les migrations déjà partagées ou appliquées nécessitent
+une stratégie adaptée afin de ne pas compromettre
+les autres environnements.
+
+Ce scénario d'incompatibilité a été étudié sous la forme
+d'un diagnostic de code, sans application de migrations
+incompatibles à la base de données.
+
+##### Vérification de la cohérence des migrations
+
+Les commandes suivantes permettent de réaliser
+des contrôles complémentaires :
+
+| Commande                                            | Objectif                                                    |
+| --------------------------------------------------- | ----------------------------------------------------------- |
+| `python manage.py check`                            | Exécuter les contrôles système Django                       |
+| `python manage.py showmigrations`                   | Consulter l'état d'application des migrations               |
+| `python manage.py makemigrations --check --dry-run` | Détecter les changements non représentés par les migrations |
+
+Ces commandes ne remplacent pas une inspection
+du schéma physique et des données lorsque celle-ci
+est nécessaire.
+
+##### Laboratoire expérimental indépendant
+
+Un environnement nommé `merchex-migration-lab`
+a été créé localement afin d'expérimenter les annulations
+et les conflits de migrations sans modifier
+le projet principal.
+
+Ce laboratoire dispose :
+
+- D'une copie indépendante du code source.
+- D'une base de données SQLite distincte.
+- D'un fichier `.env` et d'une clé secrète propres.
+- D'un repository Git indépendant sans remote.
+- De branches Git dédiées aux expérimentations.
+
+L'environnement virtuel Python existant a été réutilisé
+sans installation de dépendances supplémentaires.
+
+L'application des migrations sur une base SQLite vierge
+a permis de valider les 27 migrations Django disponibles,
+dont les neuf migrations de l'application `listings`.
+
+Les expérimentations ont notamment porté sur :
+
+- L'ajout, l'annulation et la réapplication d'une migration.
+- La perte de données consécutive à la suppression d'une colonne.
+- La création de deux branches de migrations divergentes.
+- La détection d'un conflit de migrations Django.
+- La génération et l'application d'une migration de fusion.
+- Le diagnostic de migrations incompatibles.
+
+À l'issue des expérimentations, la branche principale
+du laboratoire et le schéma de référence ont été restaurés.
+
+Les fichiers de migration expérimentaux et les commits
+du laboratoire ne sont pas intégrés au repository principal.
 
 #### Erreurs de validation et de persistance étudiées
 
@@ -895,6 +1149,124 @@ Les cinq scénarios pratiques et les quatre tests de
 non-régression ont été validés. Aucune régression visuelle
 ou fonctionnelle n'a été constatée sur le périmètre testé.
 
+#### Vérification des stratégies de gestion des migrations
+
+Des expérimentations complémentaires ont été réalisées
+dans un laboratoire indépendant afin de vérifier
+les mécanismes d'annulation et de fusion des migrations,
+en complément des migrations correctives du projet principal.
+
+| Test  | Objectif                                         | Résultat                         |
+| ----- | ------------------------------------------------ | -------------------------------- |
+| TP027 | Réversibilité structurelle et perte de données   | Réussi                           |
+| TP028 | Création et détection d'un conflit de migrations | Réussi                           |
+| TP029 | Fusion et application de migrations compatibles  | Réussi                           |
+| TP030 | Diagnostic de migrations incompatibles           | Validé avec complément technique |
+
+| Vérification                           | Résultat observé                                     |
+| -------------------------------------- | ---------------------------------------------------- |
+| Réversibilité structurelle             | Conforme — Colonne supprimée puis recréée            |
+| Conservation des autres données        | Conforme — Annonce fictive conservée                 |
+| Restauration des anciennes valeurs     | Non automatique — Valeur initiale perdue             |
+| Réapplication d'une migration          | Conforme — Valeur par défaut utilisée                |
+| Création de branches divergentes       | Conforme — Deux migrations issues du même ancêtre    |
+| Fusion des contributions Git           | Conforme — Aucun conflit textuel                     |
+| Détection d'un conflit Django          | Conforme — Deux nœuds terminaux détectés             |
+| Génération d'une migration de fusion   | Conforme — Deux dépendances, aucune opération propre |
+| Application des migrations fusionnées  | Conforme — Trois migrations appliquées               |
+| Vérification du schéma SQL             | Conforme — Deux nouvelles colonnes présentes         |
+| Diagnostic de migrations incompatibles | Validé — Analyse et démarche de résolution concertée |
+
+Le test de réversibilité a été réalisé sur un champ
+temporaire `reference` du modèle `Listing`.
+
+| État de la migration expérimentale | Identifiant de l'annonce | Colonne reference | Valeur         |
+| ---------------------------------- | ------------------------ | ----------------- | -------------- |
+| Avant annulation                   | 1                        | Présente          | `REF-LAB-001`  |
+| Après annulation                   | 1                        | Absente           | Non disponible |
+| Après réapplication                | 1                        | Présente          | `''`           |
+
+L'expérience a confirmé que la réapplication d'une migration
+ne restaure pas automatiquement les données supprimées.
+
+Les migrations divergentes ont été générées indépendamment
+à partir de la migration `0009` :
+
+- `0010_band_hometown.py`
+- `0010_band_record_company.py`
+
+Une migration de fusion `0011` a ensuite été générée
+avec les deux migrations précédentes comme dépendances.
+
+Les douze migrations de l'application `listings`
+ont été appliquées avec succès dans le laboratoire.
+
+Une inspection du schéma SQLite a confirmé la présence
+des colonnes `hometown` et `record_company`,
+toutes deux de type `varchar(100)`.
+
+Les données temporaires ont été supprimées et les migrations
+expérimentales désappliquées avant le retour
+à la branche principale du laboratoire.
+
+Le diagnostic des migrations incompatibles a été réalisé
+sur un exemple de code. Aucune migration incompatible
+n'a été appliquée.
+
+#### Non-régression après les expérimentations de migrations
+
+Une nouvelle campagne de tests de non-régression
+a été réalisée dans le projet principal après l'application
+des migrations `0006` à `0009` et les expérimentations
+menées dans le laboratoire indépendant.
+
+| Test   | Route          | Statut HTTP | Taille de la réponse | Résultat |
+| ------ | -------------- | ----------- | -------------------- | -------- |
+| TNR029 | `/hello/`      | `200 OK`    | 537 octets           | Conforme |
+| TNR030 | `/about-us/`   | `200 OK`    | 230 octets           | Conforme |
+| TNR031 | `/listings/`   | `200 OK`    | 579 octets           | Conforme |
+| TNR032 | `/contact-us/` | `200 OK`    | 252 octets           | Conforme |
+
+Les vérifications ont notamment confirmé :
+
+- La conservation des trois groupes musicaux historiques.
+- La conservation des trois annonces historiques.
+- L'affichage du contenu attendu sur les quatre pages.
+- Le maintien de l'héritage des templates.
+- Le chargement de la feuille de style.
+- L'absence de régression visuelle ou fonctionnelle
+  sur les pages testées.
+
+Les tailles des réponses HTTP sont restées identiques
+à celles des campagnes précédentes.
+
+La feuille de style a retourné un statut HTTP
+`304 Not Modified`, confirmant le fonctionnement
+du cache du navigateur.
+
+Une réponse HTTP `404 Not Found` a été observée
+pour la ressource `favicon.ico`, sans incidence
+sur les quatre pages du périmètre testé.
+
+Les quatre tests de non-régression ont été réalisés
+en autonomie et les vingt critères de vérification
+ont été satisfaits.
+
+#### Bilan cumulé des vérifications
+
+| Catégorie                        | Scénarios validés |
+| -------------------------------- | ----------------- |
+| Travaux pratiques et diagnostics | 30/30             |
+| Tests de non-régression          | 32/32             |
+| Total                            | 62/62             |
+
+Ce bilan correspond aux scénarios pédagogiques,
+aux expérimentations et aux vérifications manuelles
+réalisés depuis le début de la formation.
+
+Il ne constitue pas un indicateur de couverture
+automatisée du code.
+
 ## Organisation du repository
 
 ```text
@@ -921,7 +1293,11 @@ openclassrooms-python-django/
         │   ├── 0002_listing.py
         │   ├── 0003_band_active_band_biography_band_genre_and_more.py
         │   ├── 0004_listing_description_listing_sold_listing_type_and_more.py
-        │   └── 0005_listing_band.py
+        │   ├── 0005_listing_band.py
+        │   ├── 0006_band_like_new.py
+        │   ├── 0007_remove_band_like_new.py
+        │   ├── 0008_listing_good_state.py
+        │   └── 0009_remove_listing_good_state.py
         ├── models.py
         ├── static/
         │   └── listings/
