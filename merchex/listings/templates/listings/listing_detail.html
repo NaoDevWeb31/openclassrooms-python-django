@@ -1,0 +1,19 @@
+{% extends 'listings/base.html' %}
+
+{% block content %}
+    <h2>{{ listing.title }}</h2>
+
+    <ul>
+        <li>Description : {{ listing.description|default:"Non renseigné" }}</li>
+        <li>Catégorie : {{ listing.get_type_display|default:"Non renseignée" }}</li>
+        <li>Année : {{ listing.year|default:"Non renseignée" }}</li>
+        <li>Statut de vente : {{ listing.sold|yesno:"Vendu,À vendre" }}</li>
+        {% if listing.band %}
+            <li>Groupe associé : <a href="{% url 'band-detail' listing.band.id %}">{{ listing.band.name }}</a></li>
+        {% else %}
+            <li>Groupe associé : Non renseigné</li>
+        {% endif %}
+    </ul>
+
+    <a href="{% url 'listing-list' %}">Retour à la liste des annonces</a>
+{% endblock %}

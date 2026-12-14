@@ -29,6 +29,13 @@ suivi via la plateforme EdFlex.
 - Comprendre les différences entre le rendu côté serveur (SSR)
   et le rendu côté client (CSR).
 - Exploiter l'interface d'administration de Django.
+- Implémenter des vues en liste et des vues détaillées
+  permettant de consulter les données des modèles.
+- Configurer des routes dynamiques et nommées,
+  et générer les URL à l'aide de la résolution inverse.
+- Gérer les ressources inexistantes et les réponses HTTP associées.
+- Exploiter les relations directes et inverses entre les modèles
+  dans les vues et les templates.
 - Créer des formulaires et implémenter des opérations CRUD.
 
 ## Progression du cours
@@ -43,9 +50,17 @@ suivi via la plateforme EdFlex.
 Le projet fil rouge du cours consiste à développer progressivement
 une application web consacrée aux objets musicaux de collection.
 
-L'application permettra de mettre en pratique les principales
+L'application permet de mettre en pratique les principales
 fonctionnalités du framework Django, de la modélisation des données
 à la création d'une interface de gestion.
+
+Elle dispose actuellement d'une interface d'administration
+permettant de gérer les groupes musicaux et les annonces,
+ainsi que d'une interface de consultation personnalisée
+permettant d'afficher les listes et les détails de ces objets.
+
+L'opération Read de l'interface CRUD personnalisée
+est désormais implémentée.
 
 Le projet sera développé au fil des chapitres du cours.
 
@@ -182,10 +197,12 @@ Après une nouvelle installation, les tables sont créées par
 les migrations, mais les données de démonstration sont absentes.
 
 Les données de démonstration permettent d'illustrer
-le fonctionnement des vues dynamiques `/hello/` et `/listings/`.
+le fonctionnement des vues dynamiques `/bands/` et `/listings/`,
+ainsi que des pages détaillées accessibles depuis ces listes.
 
 Les templates Django permettent désormais d'afficher
-les collections d'objets indépendamment de leur taille.
+les collections d'objets indépendamment de leur taille
+et de consulter les informations d'un objet précis.
 
 Ouvrir le shell Django :
 
@@ -247,6 +264,14 @@ Cette opération est à effectuer uniquement sur une base
 ne contenant pas encore ces données de démonstration,
 afin d'éviter la création de doublons.
 
+Les annonces sont initialement créées sans groupe associé.
+Cette configuration permet également de vérifier
+la gestion des relations absentes dans les vues détaillées.
+
+Des associations peuvent ensuite être définies
+à l'aide de l'ORM Django ou du site d'administration,
+sous réserve de respecter les règles de validation des modèles.
+
 ### Vérification de la configuration Django
 
 ```bash
@@ -263,7 +288,19 @@ Le serveur de développement est accessible localement à l'adresse :
 
 http://127.0.0.1:8000/
 
-Les pages disponibles sont présentées dans la section
+Les principales pages de consultation sont accessibles
+aux adresses suivantes :
+
+- Groupes : http://127.0.0.1:8000/bands/
+- Annonces : http://127.0.0.1:8000/listings/
+- À propos : http://127.0.0.1:8000/about-us/
+- Contact : http://127.0.0.1:8000/contact-us/
+- Administration : http://127.0.0.1:8000/admin/
+
+Les pages détaillées sont accessibles depuis les liens
+présents dans les listes des groupes et des annonces.
+
+Les routes disponibles sont présentées dans la section
 [Fonctionnalités implémentées](#fonctionnalités-implémentées).
 
 Le serveur peut être arrêté avec `Ctrl+C`.
@@ -283,19 +320,304 @@ Les fonctions de vue sont définies dans `listings/views.py`
 et associées aux URL dans le fichier de configuration
 `merchex/urls.py` du projet.
 
-| Route          | Vue            | Template            | Description              | Type de contenu |
-| -------------- | -------------- | ------------------- | ------------------------ | --------------- |
-| `/hello/`      | `hello`        | `hello.html`        | Présentation des groupes | Dynamique       |
-| `/about-us/`   | `about`        | `about.html`        | Page de présentation     | Statique        |
-| `/listings/`   | `listing_list` | `listing_list.html` | Liste des annonces       | Dynamique       |
-| `/contact-us/` | `contact`      | `contact.html`      | Page de contact          | Statique        |
+| Route                 | Vue              | Nom de route     | Template              | Description          | Type de contenu |
+| --------------------- | ---------------- | ---------------- | --------------------- | -------------------- | --------------- |
+| `/bands/`             | `band_list`      | `band-list`      | `band_list.html`      | Liste des groupes    | Dynamique       |
+| `/bands/<int:id>/`    | `band_detail`    | `band-detail`    | `band_detail.html`    | Détail d'un groupe   | Dynamique       |
+| `/listings/`          | `listing_list`   | `listing-list`   | `listing_list.html`   | Liste des annonces   | Dynamique       |
+| `/listings/<int:id>/` | `listing_detail` | `listing-detail` | `listing_detail.html` | Détail d'une annonce | Dynamique       |
+| `/about-us/`          | `about`          | `about`          | `about.html`          | Page de présentation | Statique        |
+| `/contact-us/`        | `contact`        | `contact`        | `contact.html`        | Page de contact      | Statique        |
 
 Ces pages sont accessibles depuis le serveur de développement
 local à l'adresse `http://127.0.0.1:8000`, suivie de la route
 correspondante.
 
-Les quatre vues ont été vérifiées manuellement dans le navigateur.
-Chaque requête a retourné un statut HTTP `200 OK`.
+Les six vues ont été vérifiées manuellement dans le navigateur.
+Les requêtes nominales ont retourné un statut HTTP `200 OK`.
+
+L'ancienne route `/hello/`, initialement utilisée
+pour présenter les groupes musicaux, a été volontairement
+remplacée par `/bands/`.
+
+Le template `hello.html` a également été remplacé
+par `band_list.html` afin de refléter le rôle
+de la nouvelle vue en liste.
+
+#### État d'avancement de l'interface CRUD
+
+Une interface CRUD permet de réaliser les quatre opérations
+fondamentales de gestion des données.
+
+| Opération | Signification | Administration Django | Interface personnalisée |
+| --------- | ------------- | --------------------- | ----------------------- |
+| Create    | Création      | Implémentée           | À venir                 |
+| Read      | Lecture       | Implémentée           | Implémentée             |
+| Update    | Modification  | Implémentée           | À venir                 |
+| Delete    | Suppression   | Implémentée           | À venir                 |
+
+L'interface personnalisée permet actuellement
+de consulter les groupes et les annonces.
+
+Les opérations de création, de modification et de suppression
+restent accessibles depuis l'administration Django
+et seront progressivement intégrées à l'interface personnalisée
+dans la suite du cours.
+
+#### Vues en liste
+
+Une vue en liste récupère une collection d'objets
+à partir d'un modèle Django.
+
+La méthode `objects.all()` permet d'obtenir
+un QuerySet représentant l'ensemble des objets du modèle.
+
+La vue `band_list()` récupère les groupes musicaux
+et transmet cette collection au template :
+
+```python
+def band_list(request):
+    bands = Band.objects.all()
+
+    return render(
+        request,
+        'listings/band_list.html',
+        {'bands': bands}
+    )
+```
+
+La vue `listing_list()` repose sur le même principe
+pour les objets du modèle `Listing`.
+
+Les templates parcourent les collections avec la balise `for`
+et affichent les objets disponibles indépendamment
+du nombre d'enregistrements présents dans la base de données.
+
+#### Vues détaillées
+
+Une vue détaillée permet de consulter les informations
+d'un objet précis à partir de son identifiant.
+
+La route suivante associe un identifiant dynamique
+à la fonction de vue `band_detail()` :
+
+```python
+path('bands/<int:id>/', views.band_detail, name='band-detail')
+```
+
+Le convertisseur `int` capture un segment composé de chiffres,
+le convertit en entier et transmet sa valeur à la vue
+sous la forme d'un argument nommé `id`.
+
+La vue utilise ensuite cet identifiant
+pour récupérer l'objet correspondant :
+
+```python
+def band_detail(request, id):
+    band = get_object_or_404(Band, id=id)
+
+    return render(
+        request,
+        'listings/band_detail.html',
+        {'band': band}
+    )
+```
+
+La vue `listing_detail()` utilise le même mécanisme
+pour récupérer une instance du modèle `Listing`.
+
+Les vues détaillées transmettent une instance unique
+au template, contrairement aux vues en liste
+qui transmettent une collection d'objets.
+
+| Vue                | Récupération ORM                    | Clé du contexte | Type de donnée   |
+| ------------------ | ----------------------------------- | --------------- | ---------------- |
+| `band_list()`      | `Band.objects.all()`                | `bands`         | QuerySet         |
+| `band_detail()`    | `get_object_or_404(Band, id=id)`    | `band`          | Instance Band    |
+| `listing_list()`   | `Listing.objects.all()`             | `listings`      | QuerySet         |
+| `listing_detail()` | `get_object_or_404(Listing, id=id)` | `listing`       | Instance Listing |
+
+#### Gestion des ressources inexistantes
+
+La méthode `objects.get()` permet de récupérer
+une instance correspondant aux critères indiqués.
+
+Lorsqu'aucun objet ne correspond à la recherche,
+Django déclenche l'exception `DoesNotExist`
+propre au modèle concerné.
+
+Par exemple :
+
+```python
+band = Band.objects.get(id=id)
+```
+
+Si cette exception n'est pas interceptée dans une vue,
+la requête peut produire une réponse HTTP
+`500 Internal Server Error`.
+
+Ce comportement a été observé volontairement
+lors d'une requête vers un groupe inexistant.
+
+La fonction `get_object_or_404()` permet de gérer
+cette situation de manière adaptée à une application web :
+
+```python
+from django.shortcuts import get_object_or_404
+
+band = get_object_or_404(Band, id=id)
+```
+
+Lorsque l'objet demandé n'existe pas,
+cette fonction déclenche une exception `Http404`.
+
+Django traite cette exception et retourne
+une réponse HTTP `404 Not Found`.
+
+Une route non reconnue peut également produire
+une réponse HTTP `404 Not Found`, mais sans exécuter
+la fonction de vue.
+
+| Situation                                | Exception éventuelle | Statut HTTP |
+| ---------------------------------------- | -------------------- | ----------- |
+| Objet existant                           | Aucune               | `200 OK`    |
+| Objet absent avec `get()` non intercepté | `DoesNotExist`       | `500`       |
+| Objet absent avec `get_object_or_404()`  | `Http404`            | `404`       |
+| Identifiant incompatible avec la route   | `Resolver404`        | `404`       |
+
+Le convertisseur `int` vérifie la forme du paramètre,
+mais ne vérifie pas l'existence de l'objet en base de données.
+
+Il est également nécessaire de distinguer
+la récupération d'une instance unique de celle
+d'une collection.
+
+Les méthodes `all()` et `filter()` peuvent retourner
+un QuerySet vide sans déclencher `DoesNotExist`.
+
+Dans une vue en liste ou dans la présentation
+d'objets associés, une collection vide peut donc
+produire une réponse HTTP `200 OK`.
+
+#### Routes nommées et résolution inverse des URL
+
+Les routes de l'application disposent de noms
+définis à l'aide du paramètre `name`.
+
+Par exemple :
+
+```python
+path('bands/', views.band_list, name='band-list'),
+path('bands/<int:id>/', views.band_detail, name='band-detail'),
+path('listings/', views.listing_list, name='listing-list'),
+path('listings/<int:id>/', views.listing_detail, name='listing-detail'),
+```
+
+Les noms de routes permettent de générer les URL
+sans écrire directement leurs chemins dans les templates.
+
+La balise `url` du langage de templates Django
+permet d'effectuer cette résolution inverse :
+
+```html
+<a href="{% url 'band-detail' band.id %}"> {{ band.name }} </a>
+```
+
+Les arguments peuvent être transmis
+de manière positionnelle ou nommée :
+
+```html
+{% url 'band-detail' band.id %} {% url 'band-detail' id=band.id %}
+```
+
+Les deux expressions génèrent le même chemin
+lorsque l'identifiant et la configuration de la route
+sont identiques.
+
+La fonction Python `reverse()` fournit un mécanisme
+équivalent en dehors des templates :
+
+```python
+from django.urls import reverse
+
+reverse('band-list')
+reverse('band-detail', args=[1])
+reverse('listing-detail', kwargs={'id': 2})
+```
+
+Les résultats obtenus dans le projet sont :
+
+```text
+/bands/
+/bands/1/
+/listings/2/
+```
+
+Cette approche permet de modifier le chemin
+d'une route sans devoir modifier tous les liens
+qui utilisent son nom, tant que les paramètres
+nécessaires restent compatibles.
+
+Les URL codées en dur ne bénéficient pas
+de cette adaptation automatique.
+
+Lorsqu'un nom de route est inconnu ou que les arguments
+fournis ne permettent pas de construire l'URL demandée,
+Django peut déclencher une exception `NoReverseMatch`.
+
+L'absence d'un identifiant obligatoire a été vérifiée
+expérimentalement dans le shell Django :
+
+```python
+from django.urls import reverse, NoReverseMatch
+
+try:
+    reverse('listing-detail')
+except NoReverseMatch as e:
+    print(type(e).__name__)
+```
+
+Résultat :
+
+```text
+NoReverseMatch
+```
+
+La résolution inverse ne consulte pas la base de données
+pour vérifier l'existence de l'objet.
+
+Par exemple :
+
+```python
+reverse('listing-detail', kwargs={'id': 999999})
+```
+
+Retourne :
+
+```text
+/listings/999999/
+```
+
+L'existence de la ressource est vérifiée ultérieurement,
+lorsque la requête correspondante est traitée par la vue.
+
+#### Navigation entre les vues
+
+Les pages en liste comportent des liens dynamiques
+vers les pages détaillées des objets correspondants.
+
+Les pages détaillées comportent également des liens
+permettant de revenir aux listes.
+
+Une navigation commune vers les groupes et les annonces
+est centralisée dans le template `base.html`.
+
+Les liens utilisent les noms de routes
+et bénéficient ainsi de la résolution inverse.
+
+Les relations entre les modèles permettent également
+de naviguer entre une annonce et son groupe associé,
+ainsi qu'entre un groupe et ses annonces.
 
 ### Modèles et migrations
 
@@ -413,6 +735,136 @@ de référence en base de données. Le paramètre `blank` conserve
 sa valeur par défaut `False` : la sélection d'un groupe reste
 obligatoire dans le formulaire d'administration.
 
+##### Relation directe
+
+La relation directe permet d'accéder à l'objet `Band`
+référencé par une instance de `Listing` :
+
+```python
+listing.band
+```
+
+Lorsque la clé étrangère contient une référence valide,
+cet attribut permet d'accéder à l'instance du groupe associé.
+
+Lorsque la clé étrangère vaut NULL,
+l'attribut `listing.band` retourne `None`.
+
+Cette relation est exploitée dans la vue détaillée
+d'une annonce pour afficher le groupe associé
+et proposer un lien vers sa page détaillée.
+
+Le template utilise une condition `if/else`
+pour éviter de générer un lien vers un groupe inexistant :
+
+```html
+{% if listing.band %}
+<li>
+    Groupe associé :
+    <a href="{% url 'band-detail' listing.band.id %}">
+        {{ listing.band.name }}
+    </a>
+</li>
+{% else %}
+<li>Groupe associé : Non renseigné</li>
+{% endif %}
+```
+
+##### Relation inverse
+
+Une clé étrangère permet également d'accéder
+aux objets qui référencent une instance du modèle associé.
+
+En l'absence d'un paramètre `related_name` personnalisé,
+Django fournit un gestionnaire de relation inverse
+nommé à partir du modèle source, suivi de `_set`.
+
+Dans le projet, le gestionnaire `listing_set`
+permet de retrouver les annonces associées à un groupe :
+
+```python
+band.listing_set.all()
+```
+
+Cette expression permet de récupérer les mêmes annonces
+que la requête suivante :
+
+```python
+Listing.objects.filter(band=band)
+```
+
+Des critères supplémentaires peuvent également
+être appliqués à la relation inverse.
+
+Par exemple, pour récupérer uniquement les annonces
+non vendues d'un groupe :
+
+```python
+band.listing_set.filter(sold=False)
+```
+
+Cet exemple de filtrage a été étudié sous la forme
+d'un exercice de lecture de code.
+Il n'est pas appliqué à la vue détaillée actuelle.
+
+Dans le langage de templates Django,
+les méthodes sans argument utilisables dans un template
+peuvent être appelées implicitement, sans parenthèses.
+
+La relation inverse est ainsi exploitée
+dans `band_detail.html` :
+
+```html
+<h3>Annonces associées</h3>
+
+<ul>
+    {% for listing in band.listing_set.all %}
+    <li>
+        <a href="{% url 'listing-detail' listing.id %}">
+            {{ listing.title }}
+        </a>
+    </li>
+    {% empty %}
+    <li>Aucune annonce associée.</li>
+    {% endfor %}
+</ul>
+```
+
+Le bloc `empty` permet d'afficher un contenu alternatif
+lorsque la collection ne contient aucun objet.
+
+##### Gestion des associations absentes
+
+Il est nécessaire de distinguer plusieurs situations :
+
+| Expression                          | Résultat en cas d'absence           |
+| ----------------------------------- | ----------------------------------- |
+| `listing.band`                      | `None` si la clé étrangère est NULL |
+| `band.listing_set.all()`            | QuerySet vide                       |
+| `Listing.objects.filter(band=band)` | QuerySet vide                       |
+| `Band.objects.get(id=id)`           | Exception `DoesNotExist`            |
+| `get_object_or_404(Band, id=id)`    | Exception `Http404`                 |
+
+Un groupe existant sans annonce associée
+reste une ressource valide.
+
+De même, une annonce existante sans groupe associé
+reste consultable.
+
+Dans les vues détaillées actuelles,
+ces deux situations produisent une réponse HTTP `200 OK`
+et un contenu adapté dans le template.
+
+Une collection vide ne déclenche pas automatiquement
+une exception `DoesNotExist`.
+
+La navigation bidirectionnelle entre les objets
+a été vérifiée expérimentalement à l'aide
+d'une annonce temporaire associée à un groupe historique.
+
+L'annonce temporaire a ensuite été supprimée
+afin de restaurer les données de référence.
+
 #### Configuration et validation des champs
 
 Les fonctionnalités suivantes ont été mises en pratique :
@@ -509,6 +961,17 @@ ne sont plus présents dans les modèles.
 
 Les fichiers de migration sont destinés à être versionnés afin de permettre
 la reproduction du schéma de la base de données.
+
+La mise en place des vues en liste, des vues détaillées,
+des routes nommées et de la navigation entre les objets
+ne modifie pas les définitions des modèles.
+
+Aucune migration supplémentaire n'a donc été nécessaire
+pour implémenter l'opération Read de l'interface CRUD.
+
+La commande `makemigrations --check --dry-run`
+a confirmé l'absence de changement non représenté
+par les migrations existantes.
 
 #### Stratégies de gestion des migrations
 
@@ -774,24 +1237,37 @@ L'ORM Django permet de manipuler les données de la base SQLite
 à partir des modèles Python.
 
 Les opérations suivantes ont été mises en pratique
-dans le shell Django :
+dans le shell Django ou dans les fonctions de vue :
 
 - Création d'instances de modèles.
 - Sauvegarde des objets avec `save()`.
 - Création et sauvegarde avec `objects.create()`.
 - Comptage des enregistrements avec `objects.count()`.
 - Récupération des objets avec `objects.all()`.
+- Récupération d'une instance avec `objects.get()`.
+- Filtrage d'une collection avec `objects.filter()`.
+- Vérification de l'existence d'objets avec `exists()`.
+- Accès aux objets associés par des relations directes
+  et inverses.
 
 La base de données locale contient actuellement trois groupes
 musicaux et trois annonces de démonstration.
 
-Les vues `hello()` et `listing_list()` récupèrent les objets
-depuis la base de données et les transmettent aux templates
-à l'aide d'un dictionnaire de contexte.
+Les vues `band_list()` et `listing_list()` récupèrent
+les collections d'objets depuis la base de données
+et les transmettent aux templates à l'aide
+d'un dictionnaire de contexte.
+
+Les vues `band_detail()` et `listing_detail()` récupèrent
+une instance précise à partir de son identifiant
+avec `get_object_or_404()`.
 
 Les collections d'objets sont parcourues dynamiquement
 dans les templates, sans dépendre d'un nombre fixe
 d'enregistrements.
+
+Les pages détaillées affichent les attributs des objets
+et les informations relatives à leurs associations.
 
 ### Administration Django et opérations CRUD
 
@@ -918,8 +1394,8 @@ conformément à l'architecture MVT de Django.
 Les templates de l'application sont regroupés dans le répertoire
 `listings/templates/listings/`.
 
-Les quatre vues utilisent la fonction `render()` pour générer
-une réponse HTTP à partir de leur template respectif.
+Les six vues de consultation utilisent la fonction `render()`
+pour générer une réponse HTTP à partir de leur template respectif.
 
 Les fonctionnalités suivantes du langage de templates Django
 ont été mises en pratique :
@@ -931,13 +1407,28 @@ ont été mises en pratique :
   `upper` et `length`.
 - Affichage conditionnel avec les instructions `if`,
   `elif` et `else`.
+- Affichage des libellés de choix prédéfinis.
+- Formatage des booléens avec le filtre `yesno`.
+- Affichage de valeurs de remplacement avec le filtre `default`.
+- Gestion des collections vides avec le bloc `empty`.
+- Génération des liens avec la balise `url`.
+- Accès aux attributs et aux relations des objets du modèle.
 
-La page de présentation des groupes musicaux affiche
-dynamiquement les noms des groupes en majuscules,
-leur nombre et un message adapté à la taille de la collection.
+Les filtres `upper` et `length`, ainsi que les structures
+conditionnelles, ont notamment été expérimentés
+dans l'ancienne page de présentation des groupes musicaux.
 
-La page des annonces affiche dynamiquement les titres
-des objets enregistrés en base de données.
+Cette page a ensuite été remplacée par une vue en liste
+dédiée à la consultation des groupes.
+
+La page `/bands/` affiche désormais les noms des groupes
+et permet d'accéder à leurs pages détaillées.
+
+La page `/listings/` affiche les titres des annonces
+et permet d'accéder aux informations de chaque objet.
+
+Les pages détaillées présentent les attributs des modèles
+et les liens vers les objets associés lorsqu'ils existent.
 
 Les pages À propos et Contact utilisent des templates
 dont le contenu est statique.
@@ -945,13 +1436,92 @@ dont le contenu est statique.
 Cette séparation des responsabilités améliore la lisibilité
 et la maintenabilité du code.
 
+#### Affichage des libellés de choix prédéfinis
+
+Django fournit une méthode `get_FOO_display()`
+pour les champs configurés avec `choices`,
+où `FOO` correspond au nom du champ concerné.
+
+Cette méthode permet d'afficher le libellé
+associé à une valeur enregistrée en base de données.
+
+Par exemple, dans le template détaillé d'un groupe :
+
+```html
+{{ band.get_genre_display }}
+```
+
+Et dans le template détaillé d'une annonce :
+
+```html
+{{ listing.get_type_display }}
+```
+
+Les templates affichent ainsi les libellés
+plutôt que les codes stockés dans les champs
+`genre` et `type`.
+
+Les libellés actuels des catégories d'annonces
+sont conservés sans modification des énumérations.
+
+Aucune traduction supplémentaire des choix prédéfinis
+n'a été implémentée à cette étape.
+
+#### Formatage des booléens
+
+Le filtre `yesno` permet d'associer des représentations
+textuelles à des valeurs booléennes.
+
+Dans le template détaillé d'un groupe :
+
+```html
+{{ band.active|yesno:"Oui,Non" }}
+```
+
+Dans le template détaillé d'une annonce :
+
+```html
+{{ listing.sold|yesno:"Vendu,À vendre" }}
+```
+
+Les valeurs booléennes stockées dans la base de données
+sont ainsi présentées sous une forme adaptée
+à l'interface utilisateur.
+
+#### Gestion des valeurs absentes
+
+Le filtre `default` permet d'afficher une valeur
+de remplacement lorsqu'une expression est évaluée
+comme fausse dans le template.
+
+Par exemple :
+
+```html
+{{ band.official_homepage|default:"Non renseigné" }} {{
+listing.description|default:"Non renseigné" }} {{
+listing.get_type_display|default:"Non renseignée" }} {{
+listing.year|default:"Non renseignée" }}
+```
+
+Ce filtre permet notamment de gérer les chaînes vides
+et les valeurs `None`.
+
+Il ne se limite pas aux valeurs NULL et peut également
+remplacer d'autres valeurs évaluées comme fausses.
+
+L'absence d'un groupe associé est traitée séparément
+avec une condition `if/else`.
+
+L'absence d'annonces associées à un groupe
+est traitée à l'aide du bloc `empty`.
+
 ### Héritage des templates et mutualisation du HTML
 
 La structure HTML commune aux différentes pages est centralisée
 dans un gabarit de base `base.html`, conformément au principe
 DRY (Don't Repeat Yourself).
 
-Les quatre templates de page héritent de ce gabarit
+Les six templates de page héritent de ce gabarit
 et définissent leur contenu spécifique.
 
 Les fonctionnalités suivantes du langage de templates Django
@@ -963,6 +1533,14 @@ ont été mises en pratique :
 - Mutualisation de la structure HTML commune.
 - Centralisation du titre de l'onglet du navigateur
   et du chargement de la feuille de style.
+- Centralisation de la navigation commune
+  vers les groupes et les annonces.
+
+Les liens de navigation sont définis dans `base.html`
+à l'aide des noms de routes.
+
+Les templates enfants héritent ainsi de la navigation
+sans devoir reproduire les liens dans chaque fichier.
 
 Cette organisation réduit la duplication du code HTML
 et facilite la maintenance des éléments communs aux pages.
@@ -1252,17 +1830,257 @@ Les quatre tests de non-régression ont été réalisés
 en autonomie et les vingt critères de vérification
 ont été satisfaits.
 
+Les références à `/hello/` dans les campagnes précédentes
+correspondent à l'état historique du projet
+avant l'implémentation de l'interface Read.
+
+#### Vérification des vues en liste et des vues détaillées
+
+L'implémentation de l'opération Read de l'interface CRUD
+a fait l'objet de vérifications fonctionnelles
+sur les modèles `Band` et `Listing`.
+
+Quatre scénarios ont été définis afin de formaliser
+les résultats des manipulations guidées,
+de l'exercice d'autonomie et des contrôles complémentaires.
+
+| Test  | Objectif                                      | Critères | Résultat |
+| ----- | --------------------------------------------- | -------- | -------- |
+| TP031 | Lecture des données : listes et détails       | 7/7      | Validé   |
+| TP032 | Routage dynamique et gestion des erreurs HTTP | 7/7      | Validé   |
+| TP033 | Relations et navigation bidirectionnelle      | 8/8      | Validé   |
+| TP034 | Robustesse du routage et cohérence technique  | 7/7      | Validé   |
+| Total | Quatre scénarios                              | 29/29    | Validé   |
+
+Les scénarios TP031 à TP033 réutilisent les preuves
+obtenues pendant les manipulations guidées
+et l'exercice de réalisation des vues des annonces.
+
+Le scénario TP034 correspond à des vérifications
+complémentaires réalisées sur le projet.
+
+Les relations inverses et certains contrôles techniques
+ont été mis en pratique avec accompagnement.
+
+Les manipulations précédentes ne sont pas comptabilisées
+comme de nouvelles exécutions indépendantes.
+
+##### Lecture des collections et des instances
+
+Les contrôles ont notamment porté sur :
+
+- La récupération dynamique des collections d'objets.
+- La récupération d'une instance à partir de son identifiant.
+- La transmission des données aux templates.
+- L'affichage des attributs des modèles.
+- L'affichage des libellés des choix prédéfinis.
+- Le formatage des valeurs booléennes.
+- La gestion des champs dont la valeur est absente.
+- La génération des liens entre les listes et les détails.
+
+Les trois groupes historiques ont été consultés
+avec succès dans leurs pages détaillées.
+
+| Route       | Statut HTTP | Taille de la réponse |
+| ----------- | ----------- | -------------------- |
+| `/bands/1/` | `200 OK`    | 685 octets           |
+| `/bands/2/` | `200 OK`    | 683 octets           |
+| `/bands/3/` | `200 OK`    | 687 octets           |
+
+Les pages détaillées des annonces historiques
+ont également été vérifiées manuellement.
+
+##### Gestion des erreurs HTTP et robustesse du routage
+
+Une tentative de consultation d'un groupe inexistant
+avec `objects.get()` a volontairement provoqué
+une réponse HTTP `500 Internal Server Error`.
+
+Après remplacement de cette méthode
+par `get_object_or_404()`, le même type de requête
+a retourné une réponse HTTP `404 Not Found`.
+
+Des identifiants incompatibles avec le convertisseur `int`
+ont également été utilisés afin de vérifier
+le rejet des chemins invalides.
+
+| Vérification                       | Résultat observé            |
+| ---------------------------------- | --------------------------- |
+| Groupe inexistant avant correction | `500 Internal Server Error` |
+| Groupe inexistant après correction | `404 Not Found`             |
+| Annonce supprimée                  | `404 Not Found`             |
+| `/bands/abc/`                      | `404 Not Found`             |
+| `/listings/abc/`                   | `404 Not Found`             |
+| URL sans slash final               | `301 Moved Permanently`     |
+
+Les requêtes vers les chemins contenant
+des identifiants non numériques ont été rejetées
+par le mécanisme de résolution des URL.
+
+Les requêtes vers une ressource inexistante
+avec un identifiant numérique valide sont prises
+en charge par la vue et `get_object_or_404()`.
+
+Lors de la consultation d'une annonce supprimée,
+la requête `/listings/4` a produit une redirection
+HTTP `301` vers `/listings/4/`.
+
+La requête suivante a retourné HTTP `404`,
+confirmant l'absence de cette ressource.
+
+Cette redirection correspond au mécanisme
+d'ajout du slash final de Django lorsque
+la configuration et les routes le permettent.
+
+##### Vérification des routes nommées
+
+Les liens entre les pages en liste et détaillées
+ont été vérifiés dans le navigateur.
+
+La résolution inverse a également été expérimentée
+dans le shell Django à l'aide de `reverse()`.
+
+| Expression                                         | Résultat observé    |
+| -------------------------------------------------- | ------------------- |
+| `reverse('band-list')`                             | `/bands/`           |
+| `reverse('band-detail', args=[1])`                 | `/bands/1/`         |
+| `reverse('listing-detail', kwargs={'id': 2})`      | `/listings/2/`      |
+| `reverse('listing-detail', kwargs={'id': 999999})` | `/listings/999999/` |
+| `reverse('listing-detail')`                        | `NoReverseMatch`    |
+
+L'exception `NoReverseMatch` a été volontairement
+provoquée et interceptée dans le shell Django.
+
+Cette vérification confirme que la résolution inverse
+dépend de la configuration des routes
+et des arguments fournis, et non de l'existence
+de l'objet correspondant en base de données.
+
+##### Vérification des relations directes et inverses
+
+Une annonce temporaire a été créée depuis
+l'administration Django afin de vérifier
+la navigation bidirectionnelle entre les modèles.
+
+L'annonce a été associée au groupe historique De La Soul.
+
+| Vérification                         | Résultat observé                                   |
+| ------------------------------------ | -------------------------------------------------- |
+| Accès au groupe depuis une annonce   | Conforme — Relation directe                        |
+| Accès aux annonces depuis un groupe  | Conforme — Relation inverse                        |
+| Lien Groupe vers Annonce             | Conforme                                           |
+| Lien Annonce vers Groupe             | Conforme                                           |
+| Annonce sans groupe associé          | Conforme — Message de remplacement                 |
+| Groupe sans annonce associée         | Conforme — Bloc `empty`                            |
+| Suppression de l'annonce temporaire  | Conforme — Ressource introuvable après suppression |
+| Conservation des données historiques | Conforme                                           |
+
+Les pages détaillées du groupe et de l'annonce
+temporaire ont retourné un statut HTTP `200 OK`
+pendant l'expérimentation.
+
+L'annonce temporaire a ensuite été supprimée
+de manière ciblée.
+
+La page détaillée du groupe affiche de nouveau
+le message indiquant qu'aucune annonce n'est associée.
+
+La consultation de l'annonce supprimée
+retourne un statut HTTP `404 Not Found`.
+
+Les trois groupes et les trois annonces historiques
+ont été conservés.
+
+Aucune donnée temporaire créée pendant cet exercice
+ne reste dans la base locale.
+
+##### Cohérence technique après implémentation
+
+Les commandes de vérification suivantes ont été exécutées
+avec succès :
+
+| Commande                                            | Résultat observé                                |
+| --------------------------------------------------- | ----------------------------------------------- |
+| `python manage.py check`                            | System check identified no issues (0 silenced). |
+| `python manage.py makemigrations --check --dry-run` | No changes detected                             |
+| `python manage.py showmigrations listings`          | Neuf migrations appliquées                      |
+
+Aucune modification des modèles ni migration supplémentaire
+n'a été nécessaire pour implémenter les fonctionnalités
+de consultation et de navigation.
+
+Les définitions des modèles, les choix prédéfinis
+et l'historique des migrations du projet
+sont conservés.
+
+#### Non-régression après implémentation de l'interface Read
+
+Une nouvelle campagne de tests de non-régression
+a été réalisée après l'implémentation des vues en liste
+et détaillées, des routes nommées et de la navigation
+entre les objets associés.
+
+| Test   | Route          | Statut HTTP | Taille de la réponse | Résultat |
+| ------ | -------------- | ----------- | -------------------- | -------- |
+| TNR033 | `/bands/`      | `200 OK`    | 738 octets           | Conforme |
+| TNR034 | `/listings/`   | `200 OK`    | 981 octets           | Conforme |
+| TNR035 | `/about-us/`   | `200 OK`    | 347 octets           | Conforme |
+| TNR036 | `/contact-us/` | `200 OK`    | 369 octets           | Conforme |
+
+Le remplacement de `/hello/` par `/bands/`
+constitue une évolution fonctionnelle volontaire
+et non une régression.
+
+Les vérifications ont notamment porté sur :
+
+- La conservation des groupes et annonces historiques.
+- L'affichage dynamique des collections.
+- Le fonctionnement de la navigation commune.
+- L'héritage du template `base.html`.
+- La conservation du contenu des pages À propos et Contact.
+- L'absence d'erreur inattendue sur les pages vérifiées.
+
+Les tailles des réponses HTML ont évolué
+à la suite des modifications des templates
+et de l'ajout de la navigation.
+
+Ces tailles constituent des informations descriptives
+et ne sont pas utilisées comme indicateurs
+de performance ou comme critères suffisants
+de non-régression.
+
+Les scénarios TNR033 et TNR034 réutilisent
+les preuves obtenues après le nettoyage
+des données temporaires.
+
+Les scénarios TNR035 et TNR036 ont fait l'objet
+d'une vérification finale complémentaire.
+
+Les quatre scénarios fonctionnels et les quatre tests
+de non-régression ont été validés.
+
+Parmi ces huit scénarios, cinq ont été validés
+par réutilisation des preuves existantes
+et trois ont été finalisés avec de nouveaux contrôles.
+
+Aucune régression inattendue n'a été constatée
+sur le périmètre vérifié.
+
 #### Bilan cumulé des vérifications
 
 | Catégorie                        | Scénarios validés |
 | -------------------------------- | ----------------- |
-| Travaux pratiques et diagnostics | 30/30             |
-| Tests de non-régression          | 32/32             |
-| Total                            | 62/62             |
+| Travaux pratiques et diagnostics | 34/34             |
+| Tests de non-régression          | 36/36             |
+| Total                            | 70/70             |
 
 Ce bilan correspond aux scénarios pédagogiques,
 aux expérimentations et aux vérifications manuelles
 réalisés depuis le début de la formation.
+
+Les critères intermédiaires, les manipulations guidées
+et les preuves réutilisées ne sont pas comptabilisés
+comme des scénarios supplémentaires.
 
 Il ne constitue pas un indicateur de couverture
 automatisée du code.
@@ -1305,9 +2123,11 @@ openclassrooms-python-django/
         ├── templates/
         │   └── listings/
         │       ├── about.html
+        │       ├── band_detail.html
+        │       ├── band_list.html
         │       ├── base.html
         │       ├── contact.html
-        │       ├── hello.html
+        │       ├── listing_detail.html
         │       └── listing_list.html
         ├── tests.py
         └── views.py
