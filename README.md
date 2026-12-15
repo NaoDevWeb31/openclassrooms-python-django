@@ -36,6 +36,14 @@ suivi via la plateforme EdFlex.
 - Gérer les ressources inexistantes et les réponses HTTP associées.
 - Exploiter les relations directes et inverses entre les modèles
   dans les vues et les templates.
+- Définir des formulaires Django, traiter les requêtes GET et POST
+  et valider les données côté serveur.
+- Distinguer les données brutes des données nettoyées,
+  les formulaires liés des formulaires non liés et les erreurs
+  de validation des erreurs HTTP.
+- Exécuter une action métier à partir de données validées
+  et appliquer le cycle Post/Redirect/Get.
+- Comprendre le rôle de la protection CSRF dans les formulaires.
 - Créer des formulaires et implémenter des opérations CRUD.
 
 ## Progression du cours
@@ -61,6 +69,14 @@ permettant d'afficher les listes et les détails de ces objets.
 
 L'opération Read de l'interface CRUD personnalisée
 est désormais implémentée.
+
+L'application dispose également d'un formulaire de contact
+personnalisé permettant de récupérer et valider les données
+saisies, de simuler l'envoi d'un e-mail et de rediriger
+l'utilisateur vers une page de confirmation.
+
+Ce formulaire ne crée pas d'objet de modèle et n'effectue
+aucune écriture métier dans la base de données.
 
 Le projet sera développé au fil des chapitres du cours.
 
@@ -295,10 +311,16 @@ aux adresses suivantes :
 - Annonces : http://127.0.0.1:8000/listings/
 - À propos : http://127.0.0.1:8000/about-us/
 - Contact : http://127.0.0.1:8000/contact-us/
+- Confirmation de contact : http://127.0.0.1:8000/email-sent/
 - Administration : http://127.0.0.1:8000/admin/
 
 Les pages détaillées sont accessibles depuis les liens
 présents dans les listes des groupes et des annonces.
+
+La page de confirmation est normalement atteinte après
+une soumission valide du formulaire de contact. Elle reste
+également accessible directement par une requête GET.
+Son affichage seul ne prouve pas qu'un message a été envoyé.
 
 Les routes disponibles sont présentées dans la section
 [Fonctionnalités implémentées](#fonctionnalités-implémentées).
@@ -320,21 +342,26 @@ Les fonctions de vue sont définies dans `listings/views.py`
 et associées aux URL dans le fichier de configuration
 `merchex/urls.py` du projet.
 
-| Route                 | Vue              | Nom de route     | Template              | Description          | Type de contenu |
-| --------------------- | ---------------- | ---------------- | --------------------- | -------------------- | --------------- |
-| `/bands/`             | `band_list`      | `band-list`      | `band_list.html`      | Liste des groupes    | Dynamique       |
-| `/bands/<int:id>/`    | `band_detail`    | `band-detail`    | `band_detail.html`    | Détail d'un groupe   | Dynamique       |
-| `/listings/`          | `listing_list`   | `listing-list`   | `listing_list.html`   | Liste des annonces   | Dynamique       |
-| `/listings/<int:id>/` | `listing_detail` | `listing-detail` | `listing_detail.html` | Détail d'une annonce | Dynamique       |
-| `/about-us/`          | `about`          | `about`          | `about.html`          | Page de présentation | Statique        |
-| `/contact-us/`        | `contact`        | `contact`        | `contact.html`        | Page de contact      | Statique        |
+| Route                 | Vue              | Nom de route     | Template              | Description             | Type de contenu |
+| --------------------- | ---------------- | ---------------- | --------------------- | ----------------------- | --------------- |
+| `/bands/`             | `band_list`      | `band-list`      | `band_list.html`      | Liste des groupes       | Dynamique       |
+| `/bands/<int:id>/`    | `band_detail`    | `band-detail`    | `band_detail.html`    | Détail d'un groupe      | Dynamique       |
+| `/listings/`          | `listing_list`   | `listing-list`   | `listing_list.html`   | Liste des annonces      | Dynamique       |
+| `/listings/<int:id>/` | `listing_detail` | `listing-detail` | `listing_detail.html` | Détail d'une annonce    | Dynamique       |
+| `/about-us/`          | `about`          | `about`          | `about.html`          | Page de présentation    | Statique        |
+| `/contact-us/`        | `contact`        | `contact`        | `contact.html`        | Formulaire de contact   | Dynamique       |
+| `/email-sent/`        | `email_sent`     | `email-sent`     | `email_sent.html`     | Confirmation de contact | Statique        |
 
 Ces pages sont accessibles depuis le serveur de développement
 local à l'adresse `http://127.0.0.1:8000`, suivie de la route
 correspondante.
 
-Les six vues ont été vérifiées manuellement dans le navigateur.
-Les requêtes nominales ont retourné un statut HTTP `200 OK`.
+Les sept vues applicatives ont été vérifiées manuellement
+au cours des campagnes de tests du projet.
+Les requêtes GET nominales ont retourné HTTP `200 OK`.
+La vue `contact()` traite également les requêtes POST :
+elle retourne HTTP `200 OK` si les données sont invalides
+et HTTP `302` après une soumission valide et un envoi simulé.
 
 L'ancienne route `/hello/`, initialement utilisée
 pour présenter les groupes musicaux, a été volontairement
@@ -358,6 +385,11 @@ fondamentales de gestion des données.
 
 L'interface personnalisée permet actuellement
 de consulter les groupes et les annonces.
+
+Le formulaire de contact illustre la récupération et la
+validation de données sans créer d'objet `Band` ou `Listing`.
+Il ne constitue donc pas une implémentation de l'opération
+Create de l'interface CRUD personnalisée.
 
 Les opérations de création, de modification et de suppression
 restent accessibles depuis l'administration Django
@@ -609,7 +641,8 @@ vers les pages détaillées des objets correspondants.
 Les pages détaillées comportent également des liens
 permettant de revenir aux listes.
 
-Une navigation commune vers les groupes et les annonces
+Une navigation commune vers les groupes, les annonces,
+le formulaire de contact et la page À propos
 est centralisée dans le template `base.html`.
 
 Les liens utilisent les noms de routes
@@ -618,6 +651,300 @@ et bénéficient ainsi de la résolution inverse.
 Les relations entre les modèles permettent également
 de naviguer entre une annonce et son groupe associé,
 ainsi qu'entre un groupe et ses annonces.
+
+### Formulaire de contact avec Django Forms
+
+Le formulaire de contact est défini indépendamment des modèles
+métier. Il permet de récupérer, valider et exploiter les données
+saisies par un utilisateur sans les enregistrer dans la base.
+
+#### Définition du formulaire
+
+Le fichier `listings/forms.py` contient la classe `ContactUsForm`,
+qui hérite de `forms.Form` :
+
+```python
+from django import forms
+
+
+class ContactUsForm(forms.Form):
+    name = forms.CharField(required=False)
+    email = forms.EmailField()
+    message = forms.CharField(max_length=1000)
+```
+
+| Champ     | Type         | Obligatoire | Contrainte                           |
+| --------- | ------------ | ----------- | ------------------------------------ |
+| `name`    | `CharField`  | Non         | Chaîne vide autorisée                |
+| `email`   | `EmailField` | Oui         | Format d'adresse électronique valide |
+| `message` | `CharField`  | Oui         | 1000 caractères maximum              |
+
+Le paramètre `required=False` rend le nom facultatif.
+Les autres champs sont obligatoires par défaut.
+La validation d'une adresse électronique ne garantit pas
+que la boîte de messagerie correspondante existe.
+
+#### Rendu HTML et protection CSRF
+
+Le template `contact.html` hérite du gabarit commun
+et utilise `form.as_p` pour générer les champs HTML :
+
+```html
+{% extends 'listings/base.html' %} {% block content %}
+
+<h1>Contactez-nous</h1>
+<p>Nous serions ravis de vous entendre !</p>
+<form action="" method="post" novalidate>
+    {% csrf_token %} {{ form.as_p }}
+    <input type="submit" value="Envoyer" />
+</form>
+{% endblock %}
+```
+
+La méthode POST transmet les données à l'URL courante.
+La méthode de rendu `as_p` génère les champs, les libellés
+associés et les erreurs éventuelles dans le HTML.
+
+La balise `csrf_token` génère un champ masqué contenant
+le jeton utilisé par le mécanisme de protection CSRF de Django.
+Cette protection est distincte de la validation des champs.
+
+L'attribut `novalidate` désactive volontairement la validation
+native du navigateur afin d'expérimenter les erreurs produites
+par Django. Il ne désactive pas la validation côté serveur.
+
+#### Traitement des requêtes GET et POST
+
+La vue distingue les requêtes à l'aide de `request.method`.
+Une requête GET crée un formulaire non lié aux données soumises.
+Une requête POST transmet `request.POST` au constructeur :
+
+```python
+if request.method == 'POST':
+    form = ContactUsForm(request.POST)
+else:
+    form = ContactUsForm()
+```
+
+| Instanciation                 | État du formulaire                    |
+| ----------------------------- | ------------------------------------- |
+| `ContactUsForm()`             | Non lié (`is_bound=False`)            |
+| `ContactUsForm(request.POST)` | Lié (`is_bound=True`)                 |
+| `ContactUsForm({})`           | Lié, même si le dictionnaire est vide |
+
+Un formulaire lié n'est pas nécessairement valide.
+`request.POST` est un `QueryDict` contenant les données
+transmises par le formulaire, notamment le jeton CSRF.
+
+Le formulaire est transmis au template via un dictionnaire
+de contexte. Lorsqu'il est invalide, les valeurs saisies
+sont conservées et les erreurs sont affichées.
+
+#### Validation et normalisation des données
+
+La méthode `is_valid()` vérifie la validité globale du formulaire.
+Les valeurs nettoyées sont accessibles dans `cleaned_data`
+après le déclenchement de la validation.
+
+| Élément             | Rôle                                     |
+| ------------------- | ---------------------------------------- |
+| `request.POST`      | Données brutes de la requête             |
+| `form.is_valid()`   | Résultat booléen de la validation        |
+| `form.errors`       | Erreurs de validation                    |
+| `form.cleaned_data` | Valeurs des champs nettoyées et validées |
+
+Les champs `CharField` suppriment les espaces périphériques
+par défaut (`strip=True`). Un nom facultatif vide peut donc
+être représenté par une chaîne vide après nettoyage.
+
+Les données nettoyées observées pendant les manipulations
+sont notamment les suivantes :
+
+```python
+{
+    'name': 'TEST P4C2',
+    'email': 'test@example.com',
+    'message': 'Test des données nettoyées.'
+}
+```
+
+Le jeton CSRF n'apparaît pas dans ce dictionnaire, car il ne
+constitue pas un champ déclaré de `ContactUsForm`.
+
+Un formulaire invalide peut disposer d'un `cleaned_data`
+partiel contenant les valeurs des champs valides.
+La présence de ce dictionnaire ne garantit pas la validité
+globale du formulaire. L'action métier doit rester
+conditionnée au résultat de `is_valid()`.
+
+La validation d'un `forms.Form` ne déclenche pas automatiquement
+la sauvegarde d'un objet dans la base de données.
+
+#### Configuration et simulation de l'envoi d'e-mail
+
+Le fichier `merchex/settings.py` du projet contient
+la configuration suivante :
+
+```python
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+```
+
+Le backend console écrit les messages dans le terminal
+du serveur de développement. Aucun message n'est transmis
+à un serveur SMTP ni au destinataire réel.
+
+La fonction `send_mail()` est importée depuis `django.core.mail`.
+Elle utilise les valeurs validées du formulaire pour construire
+le message. Le nom facultatif est remplacé par `anonyme`
+lorsqu'il est vide, à l'aide de l'opérateur Python `or`.
+
+La configuration ne nécessite pas d'identifiants SMTP
+ni de mot de passe de messagerie.
+
+#### Implémentation de la vue de contact
+
+La fonction `contact()` dans `listings/views.py` utilise
+les imports suivants, en complément des imports existants :
+
+```python
+from django.core.mail import send_mail
+from django.shortcuts import get_object_or_404, redirect, render
+from listings.forms import ContactUsForm
+```
+
+Son implémentation finale est la suivante :
+
+```python
+def contact(request):
+    if request.method == 'POST':
+        form = ContactUsForm(request.POST)
+
+        if form.is_valid():
+            send_mail(
+                subject=f'Message from {
+                    form.cleaned_data["name"] or "anonyme"
+                } via MerchEx Contact Us form',
+                message=form.cleaned_data['message'],
+                from_email=form.cleaned_data['email'],
+                recipient_list=['admin@merchex.xyz'],
+            )
+            return redirect('email-sent')
+    else:
+        form = ContactUsForm()
+
+    return render(request, 'listings/contact.html', {'form': form})
+```
+
+La syntaxe de la f-string sur plusieurs lignes est compatible
+avec Python 3.12, utilisé dans le projet.
+
+Un formulaire invalide est réaffiché sans exécution de
+`send_mail()` et sans redirection. Un formulaire valide
+permet de générer un e-mail simulé avant la redirection.
+
+#### Page de confirmation et résolution inverse
+
+Une vue supplémentaire est définie dans `listings/views.py` :
+
+```python
+def email_sent(request):
+    return render(request, 'listings/email_sent.html')
+```
+
+La route correspondante est déclarée dans `merchex/urls.py` :
+
+```python
+path('email-sent/', views.email_sent, name='email-sent'),
+```
+
+La fonction `redirect('email-sent')` résout le chemin
+à partir du nom de route et retourne une réponse de redirection.
+
+Le template `email_sent.html` hérite de `base.html` :
+
+```html
+{% extends 'listings/base.html' %} {% block content %}
+
+<h1>Email envoyé avec succès !</h1>
+<p>
+    Votre demande a bien été prise en compte. Nous reviendrons vers vous très
+    prochainement.
+</p>
+{% endblock %}
+```
+
+Le message constitue une confirmation pédagogique :
+le backend console ne réalise aucun envoi externe.
+
+#### Cycle Post/Redirect/Get (PRG)
+
+Avant l'introduction de la redirection, une soumission valide
+retournait directement une page HTML avec HTTP `200 OK`.
+L'actualisation de cette page pouvait provoquer une nouvelle
+soumission et répéter l'action métier.
+
+Un avertissement de resoumission a été observé dans le navigateur.
+La resoumission n'a pas été confirmée volontairement pour
+provoquer un deuxième envoi.
+
+Le traitement final applique le cycle Post/Redirect/Get :
+
+1. Le navigateur transmet le formulaire avec une requête POST.
+2. Django valide les données et génère l'e-mail simulé.
+3. La vue retourne une redirection HTTP `302`.
+4. Le navigateur charge `/email-sent/` avec une requête GET.
+5. La page de confirmation retourne HTTP `200 OK`.
+
+```text
+POST /contact-us/
+        |
+        +-- formulaire invalide --> HTTP 200 : formulaire et erreurs
+        |
+        +-- formulaire valide --> send_mail() --> HTTP 302
+                                                       |
+                                             GET /email-sent/
+                                                       |
+                                                   HTTP 200
+```
+
+L'actualisation de la page de confirmation produit alors
+un nouveau GET sans répéter l'envoi simulé.
+
+| Situation        | Statut HTTP | Action métier |
+| ---------------- | ----------- | ------------- |
+| GET Contact      | `200 OK`    | Aucune        |
+| POST invalide    | `200 OK`    | Aucune        |
+| POST valide      | `302 Found` | Envoi simulé  |
+| GET Confirmation | `200 OK`    | Aucune        |
+
+Le statut HTTP `200 OK` ne signifie donc pas nécessairement
+que les données soumises sont valides.
+
+PRG réduit le risque de resoumission lors d'une actualisation,
+mais ne garantit pas l'idempotence de l'action métier,
+notamment en cas de double clic ou de nouvelles requêtes POST.
+
+Si la résolution de la route échoue après `send_mail()`,
+une exception `NoReverseMatch` peut survenir alors que
+l'action métier a déjà été exécutée. Ce scénario a été étudié
+théoriquement, sans suppression de route dans le projet.
+
+#### Limites de l'implémentation actuelle
+
+Le formulaire est destiné à un environnement pédagogique local.
+Les améliorations suivantes ne sont pas implémentées à ce stade :
+
+- Configuration d'un service de messagerie réel.
+- Utilisation d'une adresse d'expédition contrôlée par
+  l'application et d'un en-tête `Reply-To` pour l'utilisateur.
+- Gestion spécifique des échecs du service de messagerie.
+- Protection complémentaire contre le spam et les doublons.
+- Utilisation éventuelle d'un widget `Textarea` pour le message.
+- Amélioration de l'accessibilité des erreurs et des confirmations.
+- Tests automatisés du formulaire et de l'envoi d'e-mail.
+
+Le champ Message reste actuellement un champ de saisie
+sur une ligne, conformément à l'implémentation réalisée.
 
 ### Modèles et migrations
 
@@ -968,6 +1295,12 @@ ne modifie pas les définitions des modèles.
 
 Aucune migration supplémentaire n'a donc été nécessaire
 pour implémenter l'opération Read de l'interface CRUD.
+
+Le formulaire de contact repose sur `forms.Form` et non
+sur une modification des modèles. Son implémentation,
+la configuration du backend console et la page de confirmation
+n'ont pas nécessité de nouvelle migration.
+Les neuf migrations de l'application `listings` restent appliquées.
 
 La commande `makemigrations --check --dry-run`
 a confirmé l'absence de changement non représenté
@@ -1394,8 +1727,11 @@ conformément à l'architecture MVT de Django.
 Les templates de l'application sont regroupés dans le répertoire
 `listings/templates/listings/`.
 
-Les six vues de consultation utilisent la fonction `render()`
-pour générer une réponse HTTP à partir de leur template respectif.
+Les sept vues applicatives utilisent la fonction `render()`
+pour générer une réponse HTML à partir de leur template
+respectif lorsque le traitement nécessite un affichage.
+La vue de contact retourne également une redirection
+après une soumission valide.
 
 Les fonctionnalités suivantes du langage de templates Django
 ont été mises en pratique :
@@ -1413,6 +1749,9 @@ ont été mises en pratique :
 - Gestion des collections vides avec le bloc `empty`.
 - Génération des liens avec la balise `url`.
 - Accès aux attributs et aux relations des objets du modèle.
+- Rendu automatique des champs et erreurs de formulaire
+  avec `form.as_p`.
+- Intégration du jeton CSRF avec la balise `csrf_token`.
 
 Les filtres `upper` et `length`, ainsi que les structures
 conditionnelles, ont notamment été expérimentés
@@ -1430,8 +1769,11 @@ et permet d'accéder aux informations de chaque objet.
 Les pages détaillées présentent les attributs des modèles
 et les liens vers les objets associés lorsqu'ils existent.
 
-Les pages À propos et Contact utilisent des templates
-dont le contenu est statique.
+Les pages À propos et Confirmation utilisent des templates
+dont le contenu spécifique est statique.
+La page Contact utilise désormais un formulaire dynamique,
+avec un rendu dépendant des données soumises et des erreurs
+de validation éventuelles.
 
 Cette séparation des responsabilités améliore la lisibilité
 et la maintenabilité du code.
@@ -1521,7 +1863,7 @@ La structure HTML commune aux différentes pages est centralisée
 dans un gabarit de base `base.html`, conformément au principe
 DRY (Don't Repeat Yourself).
 
-Les six templates de page héritent de ce gabarit
+Les sept templates de page héritent de ce gabarit
 et définissent leur contenu spécifique.
 
 Les fonctionnalités suivantes du langage de templates Django
@@ -1534,10 +1876,22 @@ ont été mises en pratique :
 - Centralisation du titre de l'onglet du navigateur
   et du chargement de la feuille de style.
 - Centralisation de la navigation commune
-  vers les groupes et les annonces.
+  vers les groupes, les annonces, Contact et À propos.
 
 Les liens de navigation sont définis dans `base.html`
-à l'aide des noms de routes.
+à l'aide des noms de routes :
+
+```html
+<nav>
+    <a href="{% url 'band-list' %}">Groupes</a>
+    <a href="{% url 'listing-list' %}">Annonces</a>
+    <a href="{% url 'contact' %}">Contact</a>
+    <a href="{% url 'about' %}">À Propos</a>
+</nav>
+```
+
+La page de confirmation hérite également de cette navigation.
+Elle ne possède pas de lien dédié dans le menu commun.
 
 Les templates enfants héritent ainsi de la navigation
 sans devoir reproduire les liens dans chaque fichier.
@@ -1568,9 +1922,19 @@ manuellement dans le navigateur à l'aide d'une règle CSS
 temporaire.
 
 Cette règle a ensuite été supprimée.
-Le fichier `styles.css` est actuellement vide et reste
-disponible pour les prochaines évolutions graphiques
-de l'application.
+
+Lors de l'implémentation du formulaire de contact,
+une nouvelle règle CSS a été ajoutée afin d'ajuster
+l'espacement des listes d'erreurs de validation :
+
+```css
+.errorlist {
+    margin-bottom: -10px;
+}
+```
+
+Le fichier `styles.css` reste disponible pour les prochaines
+évolutions graphiques de l'application.
 
 ### Rendu côté serveur et côté client
 
@@ -2066,13 +2430,157 @@ et trois ont été finalisés avec de nouveaux contrôles.
 Aucune régression inattendue n'a été constatée
 sur le périmètre vérifié.
 
+#### Vérification du formulaire de contact et du cycle PRG
+
+Les fonctionnalités introduites avec Django Forms ont fait
+l'objet de cinq scénarios fonctionnels, fondés sur les
+manipulations réalisées dans le navigateur et le terminal.
+
+| Test  | Objectif                                           | Critères | Résultat |
+| ----- | -------------------------------------------------- | -------- | -------- |
+| TP035 | Définition et rendu du formulaire                  | 5/5      | Validé   |
+| TP036 | Traitement GET/POST et conservation des valeurs    | 4/4      | Validé   |
+| TP037 | Validation, erreurs et normalisation               | 7/7      | Validé   |
+| TP038 | Envoi conditionnel d'e-mail simulé                 | 5/5      | Validé   |
+| TP039 | Post/Redirect/Get et prévention de la resoumission | 5/5      | Validé   |
+| Total | Cinq scénarios                                     | 26/26    | Validé   |
+
+Les cinq scénarios réutilisent les preuves obtenues pendant
+l'étude du chapitre et ne constituent pas cinq nouvelles
+exécutions indépendantes.
+
+##### Rendu, traitement et validation
+
+Les contrôles ont notamment porté sur les trois champs,
+leurs attributs HTML, les associations entre libellés et champs,
+la présence du jeton CSRF et le rendu avec `form.as_p`.
+
+Les requêtes GET et POST ont été distinguées et les valeurs
+saisies ont été conservées après soumission d'un formulaire lié.
+
+Les erreurs d'adresse électronique invalide et de message
+obligatoire ont été observées dans le navigateur.
+Le nom facultatif a été accepté et les erreurs ont disparu
+après correction des valeurs invalides.
+
+Le nettoyage des espaces périphériques du nom et du message
+ainsi que l'absence du jeton CSRF dans `cleaned_data`
+ont été confirmés dans le terminal.
+
+##### Simulation des envois d'e-mail
+
+Deux soumissions valides ont été réalisées avant
+l'introduction de la redirection :
+
+| Vérification          | Résultat observé                |
+| --------------------- | ------------------------------- |
+| Utilisateur identifié | Objet contenant `TEST P4C2`     |
+| Utilisateur anonyme   | Objet contenant `anonyme`       |
+| Expéditeur            | `test@example.com`              |
+| Destinataire          | `admin@merchex.xyz`             |
+| Corps du message      | Conforme aux données saisies    |
+| Backend               | Console — aucun envoi SMTP réel |
+| POST invalide         | Aucun nouvel e-mail généré      |
+
+Les deux POST valides et le POST invalide ont retourné
+HTTP `200 OK` avant l'introduction du cycle PRG.
+
+Les adresses et contenus utilisés sont fictifs.
+Les identifiants de messages et noms de machines
+présents dans les logs locaux ne sont pas reproduits.
+
+##### Vérification du cycle Post/Redirect/Get
+
+Une actualisation après un POST sans redirection a provoqué
+un avertissement de resoumission dans le navigateur.
+
+Après l'introduction de la page de confirmation,
+les résultats suivants ont été observés le 15 décembre 2026 :
+
+| Heure locale | Requête                      | Statut HTTP | Taille de la réponse |
+| ------------ | ---------------------------- | ----------- | -------------------- |
+| 12:03:49     | GET `/contact-us/`           | `200 OK`    | 1123 octets          |
+| 12:04:29     | POST `/contact-us/` valide   | `302 Found` | 0 octet              |
+| 12:04:29     | GET `/email-sent/`           | `200 OK`    | 530 octets           |
+| 12:05:25     | GET `/email-sent/`           | `200 OK`    | 530 octets           |
+| 12:05:43     | GET `/email-sent/`           | `200 OK`    | 530 octets           |
+| 12:05:54     | GET `/contact-us/`           | `200 OK`    | 1123 octets          |
+| 12:06:15     | POST `/contact-us/` invalide | `200 OK`    | 1336 octets          |
+
+La soumission valide a généré un seul e-mail simulé.
+Les deux actualisations de la confirmation n'ont produit
+ni avertissement de resoumission ni nouvel e-mail.
+Le POST invalide a réaffiché le formulaire avec ses erreurs,
+sans redirection ni envoi supplémentaire.
+
+##### Cohérence technique après implémentation
+
+| Commande                                            | Résultat observé                                |
+| --------------------------------------------------- | ----------------------------------------------- |
+| `python manage.py check`                            | System check identified no issues (0 silenced). |
+| `python manage.py makemigrations --check --dry-run` | No changes detected                             |
+| `python manage.py showmigrations listings`          | Neuf migrations appliquées                      |
+
+Les commandes ci-dessus sont exprimées depuis le répertoire
+contenant `manage.py`. Elles ont également été exécutées
+avec succès depuis la racine du repository en utilisant
+le chemin `merchex/manage.py`.
+
+Aucune modification de modèle ni nouvelle migration
+n'a été nécessaire. Aucun objet de modèle n'est créé
+par le traitement du formulaire de contact.
+
+#### Non-régression après implémentation du formulaire de contact
+
+| Test   | Route          | Statut HTTP | Taille de la réponse | Résultat |
+| ------ | -------------- | ----------- | -------------------- | -------- |
+| TNR037 | `/bands/`      | `200 OK`    | 832 octets           | Conforme |
+| TNR038 | `/listings/`   | `200 OK`    | 1075 octets          | Conforme |
+| TNR039 | `/about-us/`   | `200 OK`    | 441 octets           | Conforme |
+| TNR040 | `/contact-us/` | `200 OK`    | 1123 octets          | Conforme |
+
+Deux contrôles complémentaires ont été effectués sur les
+pages détaillées et rattachés aux scénarios existants :
+
+| Scénario associé | Route          | Statut HTTP | Taille de la réponse |
+| ---------------- | -------------- | ----------- | -------------------- |
+| TNR037           | `/bands/2/`    | `200 OK`    | 777 octets           |
+| TNR038           | `/listings/1/` | `200 OK`    | 827 octets           |
+
+Les vérifications visuelles ont confirmé la présence
+des trois groupes et des trois annonces historiques,
+des quatre liens de navigation et des liens vers les détails.
+
+Par rapport à la campagne précédente, les réponses HTML
+des pages Groupes, Annonces et À propos ont augmenté
+chacune de 94 octets. Cette évolution est cohérente
+avec l'ajout des deux liens dans le gabarit commun.
+La page Contact a augmenté de 754 octets, ce qui est
+cohérent avec l'intégration du formulaire et de la navigation.
+Ces tailles ne constituent pas des indicateurs de performance.
+
+Les scénarios TNR039 et TNR040 réutilisent les preuves
+obtenues lors des contrôles du formulaire et de la navigation.
+Les scénarios TNR037 et TNR038 ont été finalisés avec de
+nouveaux contrôles des listes et des pages détaillées.
+
+Les cinq travaux pratiques et les quatre tests de non-régression
+ont été validés. Parmi ces neuf scénarios, sept réutilisent
+des preuves existantes et deux ont nécessité de nouveaux contrôles.
+Aucune régression inattendue n'a été constatée sur le périmètre testé.
+
+Les vérifications sont manuelles. Aucun nouveau contrôle
+indépendant du chargement CSS, aucune inspection SQL exhaustive
+et aucun test automatisé supplémentaire n'ont été réalisés
+dans cette campagne.
+
 #### Bilan cumulé des vérifications
 
 | Catégorie                        | Scénarios validés |
 | -------------------------------- | ----------------- |
-| Travaux pratiques et diagnostics | 34/34             |
-| Tests de non-régression          | 36/36             |
-| Total                            | 70/70             |
+| Travaux pratiques et diagnostics | 39/39             |
+| Tests de non-régression          | 40/40             |
+| Total                            | 79/79             |
 
 Ce bilan correspond aux scénarios pédagogiques,
 aux expérimentations et aux vérifications manuelles
@@ -2105,6 +2613,7 @@ openclassrooms-python-django/
         ├── __init__.py
         ├── admin.py
         ├── apps.py
+        ├── forms.py
         ├── migrations/
         │   ├── __init__.py
         │   ├── 0001_initial.py
@@ -2127,6 +2636,7 @@ openclassrooms-python-django/
         │       ├── band_list.html
         │       ├── base.html
         │       ├── contact.html
+        │       ├── email_sent.html
         │       ├── listing_detail.html
         │       └── listing_list.html
         ├── tests.py
@@ -2148,6 +2658,16 @@ et des intégrations pédagogiques.
 L'environnement virtuel `.venv/`, le fichier `.env`,
 la base de données locale `db.sqlite3` et les fichiers locaux générés
 par Python ou Django sont exclus du suivi Git.
+
+## Prochaines étapes
+
+La prochaine étape du cours consiste à utiliser `ModelForm`
+pour créer des objets de modèle depuis l'interface personnalisée.
+Les opérations de modification et de suppression seront
+abordées ensuite afin de compléter l'interface CRUD.
+
+Les modèles, les migrations et les données de référence
+sont conservés à ce stade du projet.
 
 ## Contexte de formation
 
