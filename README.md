@@ -44,6 +44,10 @@ suivi via la plateforme EdFlex.
 - Exécuter une action métier à partir de données validées
   et appliquer le cycle Post/Redirect/Get.
 - Comprendre le rôle de la protection CSRF dans les formulaires.
+- Générer des formulaires à partir des modèles avec ModelForm,
+  sélectionner les champs exposés et exploiter leurs valeurs par défaut.
+- Créer et persister des objets depuis une interface personnalisée,
+  en combinant validation native, validation Django et contraintes SQL.
 - Créer des formulaires et implémenter des opérations CRUD.
 
 ## Progression du cours
@@ -67,8 +71,8 @@ permettant de gérer les groupes musicaux et les annonces,
 ainsi que d'une interface de consultation personnalisée
 permettant d'afficher les listes et les détails de ces objets.
 
-L'opération Read de l'interface CRUD personnalisée
-est désormais implémentée.
+Les opérations Create et Read de l'interface CRUD personnalisée
+sont désormais implémentées pour les groupes et les annonces.
 
 L'application dispose également d'un formulaire de contact
 personnalisé permettant de récupérer et valider les données
@@ -312,6 +316,8 @@ aux adresses suivantes :
 - À propos : http://127.0.0.1:8000/about-us/
 - Contact : http://127.0.0.1:8000/contact-us/
 - Confirmation de contact : http://127.0.0.1:8000/email-sent/
+- Création d'un groupe : http://127.0.0.1:8000/bands/add/
+- Création d'une annonce : http://127.0.0.1:8000/listings/add/
 - Administration : http://127.0.0.1:8000/admin/
 
 Les pages détaillées sont accessibles depuis les liens
@@ -351,17 +357,21 @@ et associées aux URL dans le fichier de configuration
 | `/about-us/`          | `about`          | `about`          | `about.html`          | Page de présentation    | Statique        |
 | `/contact-us/`        | `contact`        | `contact`        | `contact.html`        | Formulaire de contact   | Dynamique       |
 | `/email-sent/`        | `email_sent`     | `email-sent`     | `email_sent.html`     | Confirmation de contact | Statique        |
+| `/bands/add/`         | `band_create`    | `band-create`    | `band_create.html`    | Création d'un groupe    | Dynamique       |
+| `/listings/add/`      | `listing_create` | `listing-create` | `listing_create.html` | Création d'une annonce  | Dynamique       |
 
 Ces pages sont accessibles depuis le serveur de développement
 local à l'adresse `http://127.0.0.1:8000`, suivie de la route
 correspondante.
 
-Les sept vues applicatives ont été vérifiées manuellement
+Les neuf vues applicatives ont été vérifiées manuellement
 au cours des campagnes de tests du projet.
 Les requêtes GET nominales ont retourné HTTP `200 OK`.
 La vue `contact()` traite également les requêtes POST :
 elle retourne HTTP `200 OK` si les données sont invalides
 et HTTP `302` après une soumission valide et un envoi simulé.
+Les vues de création traitent également les POST et redirigent
+vers le détail de l'objet après une sauvegarde réussie.
 
 L'ancienne route `/hello/`, initialement utilisée
 pour présenter les groupes musicaux, a été volontairement
@@ -378,20 +388,20 @@ fondamentales de gestion des données.
 
 | Opération | Signification | Administration Django | Interface personnalisée |
 | --------- | ------------- | --------------------- | ----------------------- |
-| Create    | Création      | Implémentée           | À venir                 |
+| Create    | Création      | Implémentée           | Implémentée             |
 | Read      | Lecture       | Implémentée           | Implémentée             |
 | Update    | Modification  | Implémentée           | À venir                 |
 | Delete    | Suppression   | Implémentée           | À venir                 |
 
 L'interface personnalisée permet actuellement
-de consulter les groupes et les annonces.
+de créer et de consulter les groupes et les annonces.
 
 Le formulaire de contact illustre la récupération et la
 validation de données sans créer d'objet `Band` ou `Listing`.
 Il ne constitue donc pas une implémentation de l'opération
 Create de l'interface CRUD personnalisée.
 
-Les opérations de création, de modification et de suppression
+Les opérations de modification et de suppression
 restent accessibles depuis l'administration Django
 et seront progressivement intégrées à l'interface personnalisée
 dans la suite du cours.
@@ -652,6 +662,13 @@ Les relations entre les modèles permettent également
 de naviguer entre une annonce et son groupe associé,
 ainsi qu'entre un groupe et ses annonces.
 
+Les listes proposent également les liens de création :
+
+```html
+<a href="{% url 'band-create' %}">Créer un nouveau groupe</a>
+<a href="{% url 'listing-create' %}">Créer une nouvelle annonce</a>
+```
+
 ### Formulaire de contact avec Django Forms
 
 Le formulaire de contact est défini indépendamment des modèles
@@ -694,7 +711,7 @@ et utilise `form.as_p` pour générer les champs HTML :
 
 <h1>Contactez-nous</h1>
 <p>Nous serions ravis de vous entendre !</p>
-<form action="" method="post" novalidate>
+<form action="" method="post">
     {% csrf_token %} {{ form.as_p }}
     <input type="submit" value="Envoyer" />
 </form>
@@ -709,9 +726,10 @@ La balise `csrf_token` génère un champ masqué contenant
 le jeton utilisé par le mécanisme de protection CSRF de Django.
 Cette protection est distincte de la validation des champs.
 
-L'attribut `novalidate` désactive volontairement la validation
-native du navigateur afin d'expérimenter les erreurs produites
-par Django. Il ne désactive pas la validation côté serveur.
+Pendant P4C2, `novalidate` a été utilisé pour observer les erreurs
+renvoyées par Django sans blocage préalable du navigateur.
+Cet attribut ne désactive pas les contrôles côté serveur.
+Depuis P4C3, il a été retiré : la validation native est active.
 
 #### Traitement des requêtes GET et POST
 
@@ -945,6 +963,130 @@ Les améliorations suivantes ne sont pas implémentées à ce stade :
 
 Le champ Message reste actuellement un champ de saisie
 sur une ligne, conformément à l'implémentation réalisée.
+
+### Création d'objets avec Django ModelForm
+
+Les formulaires de création dérivent de `forms.ModelForm`,
+contrairement au formulaire de contact indépendant des modèles.
+La classe `Meta` associe chaque formulaire à son modèle et
+sélectionne les champs à exposer. `fields = '__all__'` inclut les
+champs éditables ; `exclude` retire les champs indiqués.
+
+#### Configuration définitive
+
+Dans `listings/forms.py` :
+
+```python
+from django import forms
+from listings.models import Band, Listing
+
+
+class BandForm(forms.ModelForm):
+    class Meta:
+        model = Band
+        exclude = ('active', 'official_homepage')
+
+
+class ListingForm(forms.ModelForm):
+    class Meta:
+        model = Listing
+        exclude = ('sold',)
+```
+
+La classe `ContactUsForm` existante reste inchangée.
+
+| Formulaire  | Champs exposés                       | Valeurs initiales des champs exclus |
+| ----------- | ------------------------------------ | ----------------------------------- |
+| BandForm    | name, genre, biography, year_formed  | active=True, official_homepage=None |
+| ListingForm | title, description, year, type, band | sold=False                          |
+
+La description est obligatoire ; l'année de l'annonce est facultative.
+Le champ `band` est un `ModelChoiceField` obligatoire, même si la
+ForeignKey autorise NULL en base : `blank` reste False.
+Les catégories restent Records, Clothing, Posters et Miscellaneous.
+Les champs exclus ne figurent pas dans `cleaned_data` et leur
+exclusion ne modifie ni le modèle ni ses migrations.
+
+#### Vues de création et routage
+
+Dans `listings/views.py`, les formulaires sont importés avec
+`ContactUsForm`. Les nouvelles vues utilisent `render` et `redirect` :
+
+```python
+def band_create(request):
+    if request.method == 'POST':
+        form = BandForm(request.POST)
+        if form.is_valid():
+            band = form.save()
+            return redirect('band-detail', band.id)
+    else:
+        form = BandForm()
+    return render(request, 'listings/band_create.html', {'form': form})
+
+
+def listing_create(request):
+    if request.method == 'POST':
+        form = ListingForm(request.POST)
+        if form.is_valid():
+            listing = form.save()
+            return redirect('listing-detail', listing.id)
+    else:
+        form = ListingForm()
+    return render(request, 'listings/listing_create.html', {'form': form})
+```
+
+Dans `merchex/urls.py` :
+
+```python
+path('bands/add/', views.band_create, name='band-create'),
+path('listings/add/', views.listing_create, name='listing-create'),
+```
+
+Le segment `add` ne correspond pas au convertisseur `int` des routes
+de détail. Les routes existantes sont conservées.
+
+| Requête       | Résultat nominal                                |
+| ------------- | ----------------------------------------------- |
+| GET création  | 200, formulaire non lié                         |
+| POST invalide | 200, formulaire lié et erreurs, aucune création |
+| POST valide   | Sauvegarde puis 302                             |
+| GET détail    | 200, instance créée                             |
+
+#### Templates et validation
+
+Les deux nouveaux templates héritent de `base.html`. Exemple :
+
+```html
+{% extends 'listings/base.html' %} {% block content %}
+<h1>Créer un nouveau groupe</h1>
+<form action="" method="post">
+    {% csrf_token %} {{ form.as_p }}
+    <input type="submit" value="Envoyer" />
+</form>
+{% endblock %}
+```
+
+Le formulaire des annonces reprend cette structure avec son titre.
+Les trois formulaires utilisent la validation native du navigateur.
+Les attributs générés incluent notamment `required` et `maxlength`.
+La validation serveur par `is_valid()` reste indispensable ; la
+protection CSRF joue un rôle distinct.
+
+#### Persistance et limites
+
+`form.save()` renvoie l'instance enregistrée, dont l'identifiant
+est utilisé pour la résolution inverse et le cycle PRG.
+`form.save(commit=False)` prépare une instance sans écriture ; cette
+variante est étudiée mais non utilisée dans les vues actuelles.
+La validation du formulaire ne garantit pas toute sauvegarde future :
+les contraintes SQL restent applicables, et une modification ultérieure
+peut rendre une instance invalide. `Model.save()` ne déclenche pas
+automatiquement `full_clean()`.
+Les vues ne disposent pas encore de contrôles d'accès spécifiques
+ni de gestion explicite des erreurs d'intégrité SQL. Une sélection
+explicite par `fields` limiterait l'exposition de futurs champs.
+Ces améliorations ne sont pas implémentées dans ce chapitre.
+Aucune nouvelle migration n'est nécessaire.
 
 ### Modèles et migrations
 
@@ -1727,11 +1869,12 @@ conformément à l'architecture MVT de Django.
 Les templates de l'application sont regroupés dans le répertoire
 `listings/templates/listings/`.
 
-Les sept vues applicatives utilisent la fonction `render()`
+Les neuf vues applicatives utilisent la fonction `render()`
 pour générer une réponse HTML à partir de leur template
 respectif lorsque le traitement nécessite un affichage.
 La vue de contact retourne également une redirection
-après une soumission valide.
+après une soumission valide. Les deux vues de création
+redirigent après sauvegarde réussie.
 
 Les fonctionnalités suivantes du langage de templates Django
 ont été mises en pratique :
@@ -1863,7 +2006,7 @@ La structure HTML commune aux différentes pages est centralisée
 dans un gabarit de base `base.html`, conformément au principe
 DRY (Don't Repeat Yourself).
 
-Les sept templates de page héritent de ce gabarit
+Les neuf templates de page héritent de ce gabarit
 et définissent leur contenu spécifique.
 
 Les fonctionnalités suivantes du langage de templates Django
@@ -2574,13 +2717,79 @@ indépendant du chargement CSS, aucune inspection SQL exhaustive
 et aucun test automatisé supplémentaire n'ont été réalisés
 dans cette campagne.
 
+#### Vérification de la création avec ModelForm
+
+| Test  | Objectif                                         | Résultat |
+| ----- | ------------------------------------------------ | -------- |
+| TP040 | Génération et rendu du ModelForm                 | Validé   |
+| TP041 | Création, validation serveur, persistance et PRG | Validé   |
+| TP042 | Exclusion et valeurs par défaut                  | Validé   |
+| TP043 | Création d'annonces et relations ForeignKey      | Validé   |
+| TP044 | Validation native des trois formulaires          | Validé   |
+| TP045 | Nettoyage atomique des données temporaires       | Validé   |
+
+Les six scénarios réutilisent les preuves des manipulations.
+
+##### Créations et persistance observées
+
+| Objet temporaire     | ID  | Configuration                      | Valeurs observées                                   |
+| -------------------- | --- | ---------------------------------- | --------------------------------------------------- |
+| TEST P4C3 BAND 01    | 4   | Tous les champs éditables          | active=False, official_homepage=https://example.com |
+| TEST P4C3 BAND 02    | 5   | active et official_homepage exclus | active=True, official_homepage=None                 |
+| TEST P4C3 LISTING 01 | 5   | sold et description exclus         | sold=False, description vide, band_id=5             |
+| TEST P4C3 LISTING 02 | 6   | sold exclu                         | sold=False, description renseignée, band_id=5       |
+
+Les quatre POST valides ont retourné 302, suivis d'un GET détail 200.
+La soumission d'un groupe avec l'année 2022 a retourné 200 avec
+une erreur de validation ; aucun objet invalide n'a été enregistré.
+La relation inverse du groupe 5 a été vérifiée via `listing_set`.
+La limite HTML de 1000 caractères de Biography, les choix de Listing
+et le caractère obligatoire de Description ont été contrôlés.
+Les soumissions vides des trois formulaires ont été bloquées par
+le navigateur après activation de la validation native.
+
+##### Nettoyage et cohérence technique
+
+Les deux annonces puis les deux groupes temporaires ont été supprimés
+dans une transaction atomique, après vérification des références.
+Les trois groupes et trois annonces historiques (ID 1, 2, 3 pour
+chaque modèle) restent présents, avec les associations historiques
+à NULL. Aucun des quatre objets de test ne subsiste.
+Les commandes `check`, `makemigrations --check --dry-run` et
+`showmigrations listings` confirment l'absence d'anomalie système,
+l'absence de migration à générer et les neuf migrations appliquées.
+
+#### Non-régression après implémentation de la création
+
+| Test   | Route          | Statut HTTP | Taille de la réponse | Résultat |
+| ------ | -------------- | ----------- | -------------------- | -------- |
+| TNR041 | `/bands/`      | `200 OK`    | 887 octets           | Conforme |
+| TNR042 | `/listings/`   | `200 OK`    | 1136 octets          | Conforme |
+| TNR043 | `/about-us/`   | `200 OK`    | 441 octets           | Conforme |
+| TNR044 | `/contact-us/` | `200 OK`    | 1112 octets          | Conforme |
+
+Contrôles complémentaires rattachés aux scénarios existants :
+
+| Scénario | Route            | Statut HTTP | Taille      |
+| -------- | ---------------- | ----------- | ----------- |
+| TNR041   | `/bands/add/`    | `200 OK`    | 1418 octets |
+| TNR042   | `/listings/add/` | `200 OK`    | 1728 octets |
+
+Les listes historiques, les liens de création, la navigation et la page
+À propos ont été vérifiés visuellement. Les tailles HTTP sont descriptives.
+Les six travaux pratiques et les quatre tests de non-régression sont
+validés : six scénarios réutilisent les preuves et quatre font l'objet
+de nouveaux contrôles. Aucune régression détectée dans ce périmètre.
+Ces tests restent manuels ; aucun nouveau contrôle indépendant du CSS,
+des détails historiques après nettoyage ou test automatisé n'a été réalisé.
+
 #### Bilan cumulé des vérifications
 
 | Catégorie                        | Scénarios validés |
 | -------------------------------- | ----------------- |
-| Travaux pratiques et diagnostics | 39/39             |
-| Tests de non-régression          | 40/40             |
-| Total                            | 79/79             |
+| Travaux pratiques et diagnostics | 45/45             |
+| Tests de non-régression          | 44/44             |
+| Total                            | 89/89             |
 
 Ce bilan correspond aux scénarios pédagogiques,
 aux expérimentations et aux vérifications manuelles
@@ -2632,11 +2841,13 @@ openclassrooms-python-django/
         ├── templates/
         │   └── listings/
         │       ├── about.html
+        │       ├── band_create.html
         │       ├── band_detail.html
         │       ├── band_list.html
         │       ├── base.html
         │       ├── contact.html
         │       ├── email_sent.html
+        │       ├── listing_create.html
         │       ├── listing_detail.html
         │       └── listing_list.html
         ├── tests.py
@@ -2661,10 +2872,9 @@ par Python ou Django sont exclus du suivi Git.
 
 ## Prochaines étapes
 
-La prochaine étape du cours consiste à utiliser `ModelForm`
-pour créer des objets de modèle depuis l'interface personnalisée.
-Les opérations de modification et de suppression seront
-abordées ensuite afin de compléter l'interface CRUD.
+La prochaine étape consiste à modifier des objets existants
+avec `ModelForm` depuis l'interface personnalisée.
+La suppression sera abordée ensuite pour compléter le CRUD.
 
 Les modèles, les migrations et les données de référence
 sont conservés à ce stade du projet.

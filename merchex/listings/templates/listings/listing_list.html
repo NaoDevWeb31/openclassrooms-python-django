@@ -3,6 +3,7 @@
 {% block content %}
 
     <h1>Annonces</h1>
+    <a href="{% url 'listing-create' %}">Créer une nouvelle annonce</a>
     <p>Liste de nos articles :</p>
     <ul>
         {% for listing in listings %}
