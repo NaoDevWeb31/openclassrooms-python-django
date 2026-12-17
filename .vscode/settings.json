@@ -1,0 +1,23 @@
+{
+    "[python]": {
+        "editor.defaultFormatter": "ms-python.black-formatter",
+        "editor.formatOnSave": false,
+        "editor.formatOnType": false
+    },
+    "[html]": {
+        "editor.formatOnSave": false,
+        "editor.formatOnType": false
+    },
+    "[css]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.formatOnSave": false,
+        "editor.formatOnType": false
+    },
+    "[markdown]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.formatOnSave": false,
+        "editor.formatOnType": false
+    },
+    "black-formatter.importStrategy": "useBundled",
+    "flake8.importStrategy": "useBundled"
+}

@@ -21,7 +21,9 @@ db.sqlite3-journal
 !.env.example
 
 # VS Code
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 
 # Operating system files
 .DS_Store
