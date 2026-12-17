@@ -11,6 +11,7 @@
                 <a href="{% url 'listing-detail' id=listing.id %}">
                     {{ listing.title }}
                 </a>
+                - <a href="{% url 'listing-update' listing.id %}">[modifier]</a>
             </li>
         {% endfor %}
     </ul>

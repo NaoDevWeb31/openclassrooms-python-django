@@ -48,6 +48,9 @@ suivi via la plateforme EdFlex.
   sélectionner les champs exposés et exploiter leurs valeurs par défaut.
 - Créer et persister des objets depuis une interface personnalisée,
   en combinant validation native, validation Django et contraintes SQL.
+- Réutiliser les ModelForm pour modifier les instances existantes
+  et préserver les champs exclus du formulaire.
+
 - Créer des formulaires et implémenter des opérations CRUD.
 
 ## Progression du cours
@@ -71,7 +74,7 @@ permettant de gérer les groupes musicaux et les annonces,
 ainsi que d'une interface de consultation personnalisée
 permettant d'afficher les listes et les détails de ces objets.
 
-Les opérations Create et Read de l'interface CRUD personnalisée
+Les opérations Create, Read et Update de l'interface CRUD personnalisée
 sont désormais implémentées pour les groupes et les annonces.
 
 L'application dispose également d'un formulaire de contact
@@ -86,15 +89,15 @@ Le projet sera développé au fil des chapitres du cours.
 
 ## Environnement technique
 
-| Technologie ou outil | Version             |
-| -------------------- | ------------------- |
-| Python               | 3.12.7              |
-| Django               | 5.2.20 LTS          |
-| pip                  | 26.3                |
-| python-dotenv        | 1.2.4               |
-| SQLite               | Base de données     |
-| Git                  | Gestion de versions |
-| Visual Studio Code   | IDE                 |
+| Technologie ou outil | Version                           |
+| -------------------- | --------------------------------- |
+| Python               | 3.12.7 (Windows), 3.12.16 (macOS) |
+| Django               | 5.2.20 LTS                        |
+| pip                  | 26.3 (Windows), 26.3.1 (macOS)    |
+| python-dotenv        | 1.2.4                             |
+| SQLite               | Base de données                   |
+| Git                  | Gestion de versions               |
+| Visual Studio Code   | IDE                               |
 
 Le projet utilise un environnement virtuel Python indépendant
 et des dépendances dont les versions sont définies dans
@@ -124,6 +127,16 @@ Sous macOS :
 python3.12 -m venv .venv
 source .venv/bin/activate
 ```
+
+Alternative validée sous macOS ARM64, avec uv déjà installé :
+
+```bash
+"$HOME/.local/bin/uv" venv --python 3.12 --seed .venv
+source .venv/bin/activate
+```
+
+Cette méthode permet d'utiliser Python 3.12 dans le projet sans modifier
+le Python global. Voir [installation de uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ### Installation des dépendances
 
@@ -322,6 +335,7 @@ aux adresses suivantes :
 
 Les pages détaillées sont accessibles depuis les liens
 présents dans les listes des groupes et des annonces.
+Les formulaires de modification sont accessibles depuis les listes et les détails.
 
 La page de confirmation est normalement atteinte après
 une soumission valide du formulaire de contact. Elle reste
@@ -348,23 +362,25 @@ Les fonctions de vue sont définies dans `listings/views.py`
 et associées aux URL dans le fichier de configuration
 `merchex/urls.py` du projet.
 
-| Route                 | Vue              | Nom de route     | Template              | Description             | Type de contenu |
-| --------------------- | ---------------- | ---------------- | --------------------- | ----------------------- | --------------- |
-| `/bands/`             | `band_list`      | `band-list`      | `band_list.html`      | Liste des groupes       | Dynamique       |
-| `/bands/<int:id>/`    | `band_detail`    | `band-detail`    | `band_detail.html`    | Détail d'un groupe      | Dynamique       |
-| `/listings/`          | `listing_list`   | `listing-list`   | `listing_list.html`   | Liste des annonces      | Dynamique       |
-| `/listings/<int:id>/` | `listing_detail` | `listing-detail` | `listing_detail.html` | Détail d'une annonce    | Dynamique       |
-| `/about-us/`          | `about`          | `about`          | `about.html`          | Page de présentation    | Statique        |
-| `/contact-us/`        | `contact`        | `contact`        | `contact.html`        | Formulaire de contact   | Dynamique       |
-| `/email-sent/`        | `email_sent`     | `email-sent`     | `email_sent.html`     | Confirmation de contact | Statique        |
-| `/bands/add/`         | `band_create`    | `band-create`    | `band_create.html`    | Création d'un groupe    | Dynamique       |
-| `/listings/add/`      | `listing_create` | `listing-create` | `listing_create.html` | Création d'une annonce  | Dynamique       |
+| Route                        | Vue              | Nom de route     | Template              | Description                | Type de contenu |
+| ---------------------------- | ---------------- | ---------------- | --------------------- | -------------------------- | --------------- |
+| `/bands/`                    | `band_list`      | `band-list`      | `band_list.html`      | Liste des groupes          | Dynamique       |
+| `/bands/<int:id>/`           | `band_detail`    | `band-detail`    | `band_detail.html`    | Détail d'un groupe         | Dynamique       |
+| `/listings/`                 | `listing_list`   | `listing-list`   | `listing_list.html`   | Liste des annonces         | Dynamique       |
+| `/listings/<int:id>/`        | `listing_detail` | `listing-detail` | `listing_detail.html` | Détail d'une annonce       | Dynamique       |
+| `/about-us/`                 | `about`          | `about`          | `about.html`          | Page de présentation       | Statique        |
+| `/contact-us/`               | `contact`        | `contact`        | `contact.html`        | Formulaire de contact      | Dynamique       |
+| `/email-sent/`               | `email_sent`     | `email-sent`     | `email_sent.html`     | Confirmation de contact    | Statique        |
+| `/bands/add/`                | `band_create`    | `band-create`    | `band_create.html`    | Création d'un groupe       | Dynamique       |
+| `/listings/add/`             | `listing_create` | `listing-create` | `listing_create.html` | Création d'une annonce     | Dynamique       |
+| `/bands/<int:id>/change/`    | `band_update`    | `band-update`    | `band_update.html`    | Modification d'un groupe   | Dynamique       |
+| `/listings/<int:id>/change/` | `listing_update` | `listing-update` | `listing_update.html` | Modification d'une annonce | Dynamique       |
 
 Ces pages sont accessibles depuis le serveur de développement
 local à l'adresse `http://127.0.0.1:8000`, suivie de la route
 correspondante.
 
-Les neuf vues applicatives ont été vérifiées manuellement
+Les onze vues applicatives ont été vérifiées manuellement
 au cours des campagnes de tests du projet.
 Les requêtes GET nominales ont retourné HTTP `200 OK`.
 La vue `contact()` traite également les requêtes POST :
@@ -372,6 +388,7 @@ elle retourne HTTP `200 OK` si les données sont invalides
 et HTTP `302` après une soumission valide et un envoi simulé.
 Les vues de création traitent également les POST et redirigent
 vers le détail de l'objet après une sauvegarde réussie.
+Les vues de modification appliquent également ce cycle à une instance existante.
 
 L'ancienne route `/hello/`, initialement utilisée
 pour présenter les groupes musicaux, a été volontairement
@@ -390,21 +407,19 @@ fondamentales de gestion des données.
 | --------- | ------------- | --------------------- | ----------------------- |
 | Create    | Création      | Implémentée           | Implémentée             |
 | Read      | Lecture       | Implémentée           | Implémentée             |
-| Update    | Modification  | Implémentée           | À venir                 |
+| Update    | Modification  | Implémentée           | Implémentée             |
 | Delete    | Suppression   | Implémentée           | À venir                 |
 
 L'interface personnalisée permet actuellement
-de créer et de consulter les groupes et les annonces.
+de créer, consulter et modifier les groupes et les annonces.
 
 Le formulaire de contact illustre la récupération et la
 validation de données sans créer d'objet `Band` ou `Listing`.
 Il ne constitue donc pas une implémentation de l'opération
 Create de l'interface CRUD personnalisée.
 
-Les opérations de modification et de suppression
-restent accessibles depuis l'administration Django
-et seront progressivement intégrées à l'interface personnalisée
-dans la suite du cours.
+La suppression reste accessible depuis l'administration Django
+et sera intégrée à l'interface personnalisée dans la suite du cours.
 
 #### Vues en liste
 
@@ -1087,6 +1102,44 @@ ni de gestion explicite des erreurs d'intégrité SQL. Une sélection
 explicite par `fields` limiterait l'exposition de futurs champs.
 Ces améliorations ne sont pas implémentées dans ce chapitre.
 Aucune nouvelle migration n'est nécessaire.
+
+### Modification des objets avec ModelForm
+
+Les classes BandForm et ListingForm servent aussi à modifier les objets.
+Le paramètre `instance` désigne l'objet existant : en GET le formulaire
+est prérempli ; en POST les données soumises sont liées à cette instance.
+
+```python
+def band_update(request, id):
+    band = get_object_or_404(Band, id=id)
+    if request.method == 'POST':
+        form = BandForm(request.POST, instance=band)
+        if form.is_valid():
+            form.save()
+            return redirect('band-detail', band.id)
+    else:
+        form = BandForm(instance=band)
+    return render(request, 'listings/band_update.html', {'form': form})
+```
+
+La vue `listing_update` applique le même mécanisme avec ListingForm.
+Les templates dédiés héritent de base.html, utilisent POST, le jeton CSRF
+et `form.as_p`. Les liens de modification utilisent les routes nommées
+`band-update` et `listing-update` depuis les listes et les détails.
+
+| Situation           | Comportement                                    |
+| ------------------- | ----------------------------------------------- |
+| GET, objet existant | 200, formulaire prérempli                       |
+| POST valide         | UPDATE, 302 puis GET 200 sur le détail          |
+| POST invalide       | 200, formulaire lié et erreurs, sans sauvegarde |
+| Objet inexistant    | 404 avec get_object_or_404()                    |
+
+Les modifications valides conservent la clé primaire et les champs exclus
+(active, official_homepage et sold). ListingForm permet de changer le groupe
+associé ; les relations inverses reflètent alors la nouvelle clé étrangère.
+Le champ band reste obligatoire dans le formulaire malgré null=True en base.
+Les modèles et migrations restent inchangés. Les contrôles d'accès spécifiques
+et la gestion explicite des erreurs SQL ne sont pas implémentés.
 
 ### Modèles et migrations
 
@@ -1869,12 +1922,13 @@ conformément à l'architecture MVT de Django.
 Les templates de l'application sont regroupés dans le répertoire
 `listings/templates/listings/`.
 
-Les neuf vues applicatives utilisent la fonction `render()`
+Les onze vues applicatives utilisent la fonction `render()`
 pour générer une réponse HTML à partir de leur template
 respectif lorsque le traitement nécessite un affichage.
 La vue de contact retourne également une redirection
 après une soumission valide. Les deux vues de création
-redirigent après sauvegarde réussie.
+redirigent après sauvegarde réussie. Les deux vues de modification
+redirigent également après une sauvegarde valide.
 
 Les fonctionnalités suivantes du langage de templates Django
 ont été mises en pratique :
@@ -2006,7 +2060,7 @@ La structure HTML commune aux différentes pages est centralisée
 dans un gabarit de base `base.html`, conformément au principe
 DRY (Don't Repeat Yourself).
 
-Les neuf templates de page héritent de ce gabarit
+Les onze templates de page héritent de ce gabarit
 et définissent leur contenu spécifique.
 
 Les fonctionnalités suivantes du langage de templates Django
@@ -2783,13 +2837,44 @@ de nouveaux contrôles. Aucune régression détectée dans ce périmètre.
 Ces tests restent manuels ; aucun nouveau contrôle indépendant du CSS,
 des détails historiques après nettoyage ou test automatisé n'a été réalisé.
 
+#### Vérifications de la modification avec ModelForm
+
+| Référence | Scénario                                                                                   | Résultat |
+| --------- | ------------------------------------------------------------------------------------------ | -------- |
+| TP046     | Route, vue, template et préremplissage Band                                                | Validé   |
+| TP047     | Modification valide et conservation des champs exclus Band                                 | Validé   |
+| TP048     | POST Band invalide, erreur de validation côté serveur et absence de modification persistée | Validé   |
+| TP049     | Navigation vers les formulaires Update des deux modèles                                    | Validé   |
+| TP050     | Modification Listing, conservation de sold et changement de ForeignKey                     | Validé   |
+| TP051     | Réponses 404 et nettoyage transactionnel ciblé                                             | Validé   |
+| TNR045    | Consultation des listes et détails                                                         | Validé   |
+| TNR046    | Conservation des attributs historiques pendant le nettoyage                                | Validé   |
+| TNR047    | Accès HTTP aux formulaires Create                                                          | Validé   |
+| TNR048    | Contrôles Django et migrations                                                             | Validé   |
+
+Les modifications valides ont produit HTTP 302 puis 200. Un POST Band
+avec une année invalide a produit HTTP 200 avec erreurs ; les données
+persistées sont restées inchangées. Les deux routes Update ont retourné
+404 pour un identifiant inexistant. Les deux routes Create retournent 200.
+
+Le nettoyage atomique a supprimé uniquement les deux objets temporaires ;
+les trois groupes et trois annonces historiques ont été conservés, avec
+comparaison de tous leurs attributs avant et après le nettoyage.
+Les commandes check, makemigrations --check --dry-run et migrate --plan
+n'ont signalé ni anomalie ni migration à appliquer.
+
+Six TP et quatre TNR sont validés, dont huit sur preuves réutilisées.
+Le POST Listing invalide, le cycle Create complet après P4C4 et un rollback
+provoqué n'ont pas fait l'objet de nouveaux essais indépendants.
+Ces vérifications manuelles ne constituent pas une couverture automatisée.
+
 #### Bilan cumulé des vérifications
 
 | Catégorie                        | Scénarios validés |
 | -------------------------------- | ----------------- |
-| Travaux pratiques et diagnostics | 45/45             |
-| Tests de non-régression          | 44/44             |
-| Total                            | 89/89             |
+| Travaux pratiques et diagnostics | 51/51             |
+| Tests de non-régression          | 48/48             |
+| Total                            | 99/99             |
 
 Ce bilan correspond aux scénarios pédagogiques,
 aux expérimentations et aux vérifications manuelles
@@ -2844,12 +2929,14 @@ openclassrooms-python-django/
         │       ├── band_create.html
         │       ├── band_detail.html
         │       ├── band_list.html
+        │       ├── band_update.html
         │       ├── base.html
         │       ├── contact.html
         │       ├── email_sent.html
         │       ├── listing_create.html
         │       ├── listing_detail.html
-        │       └── listing_list.html
+        │       ├── listing_list.html
+        │       └── listing_update.html
         ├── tests.py
         └── views.py
 ```
@@ -2872,9 +2959,8 @@ par Python ou Django sont exclus du suivi Git.
 
 ## Prochaines étapes
 
-La prochaine étape consiste à modifier des objets existants
-avec `ModelForm` depuis l'interface personnalisée.
-La suppression sera abordée ensuite pour compléter le CRUD.
+La prochaine étape consiste à implémenter la suppression des objets
+depuis l'interface personnalisée afin de compléter le CRUD.
 
 Les modèles, les migrations et les données de référence
 sont conservés à ce stade du projet.
