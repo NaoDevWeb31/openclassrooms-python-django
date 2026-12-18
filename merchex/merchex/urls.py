@@ -37,4 +37,10 @@ urlpatterns = [
         views.listing_update,
         name="listing-update",
     ),
+    path("bands/<int:id>/delete/", views.band_delete, name="band-delete"),
+    path(
+        "listings/<int:id>/delete/",
+        views.listing_delete,
+        name="listing-delete",
+    ),
 ]
